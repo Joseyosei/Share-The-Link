@@ -1,3 +1,4 @@
+import { verifiedSubscriptionTier } from "./subscription-safety.js";
 import Stripe from "stripe";
 import { createClient } from "@supabase/supabase-js";
 import { identifyPaidTier,PLAN_POLICY,type PlanTier } from "../../src/lib/plan-policy.js";
@@ -23,7 +24,7 @@ export async function resolvePlan(userId:string, email?:string){
   for await(const sub of stripe.subscriptions.list({customer:customer.id,status:"all",limit:100})){
    if(!["active","trialing"].includes(sub.status))continue;
    if(sub.metadata.supabase_user_id&&sub.metadata.supabase_user_id!==userId)throw Error("Subscription ownership conflict");
-   const tier=identifyPaidTier(sub.items.data[0]?.price.id||"",sub.metadata.tier);
+   const tier=verifiedSubscriptionTier(sub);
    if(!tier)throw Error("Unrecognised paid subscription");
    if(selected)throw Error("Multiple active subscriptions require review");
    selected={tier,subscription:sub,customerId:customer.id};
