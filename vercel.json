@@ -1,76 +1,22 @@
 {
+  "framework": null,
+  "buildCommand": "echo Connector staging only",
+  "outputDirectory": "public",
   "headers": [
     {
       "source": "/(.*)",
       "headers": [
         {
-          "key": "X-Content-Type-Options",
-          "value": "nosniff"
-        },
-        {
-          "key": "X-Frame-Options",
-          "value": "DENY"
-        },
-        {
-          "key": "X-XSS-Protection",
-          "value": "1; mode=block"
-        },
-        {
-          "key": "Referrer-Policy",
-          "value": "strict-origin-when-cross-origin"
-        },
-        {
-          "key": "Permissions-Policy",
-          "value": "camera=(self), microphone=(self), display-capture=(self), geolocation=(), payment=(self)"
-        },
-        {
-          "key": "Strict-Transport-Security",
-          "value": "max-age=63072000; includeSubDomains; preload"
-        },
-        {
-          "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.stripe.com https://vercel.live https://*.clerk.accounts.dev https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https: http:; connect-src 'self' https://vercel.com https://*.public.blob.vercel-storage.com https://*.supabase.co wss://*.supabase.co https://api.stripe.com https://vercel.live https://*.vercel-storage.com https://*.clerk.accounts.dev https://*.clerk.dev https://clerk.sharethelink.app https://api.clerk.com https://api.clerk.dev; frame-src https://js.stripe.com https://hooks.stripe.com https://vercel.live https://*.clerk.accounts.dev https://challenges.cloudflare.com https://www.youtube.com https://www.instagram.com https://www.tiktok.com https://open.spotify.com; media-src 'self' blob: https://*.vercel-storage.com; object-src 'none'; base-uri 'self'; form-action 'self' https://checkout.stripe.com https://billing.stripe.com https://buy.stripe.com;"
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
         }
       ]
     }
   ],
   "rewrites": [
     {
-      "source": "/api/mcp",
-      "destination": "/api/ai-page-builder?__stl_connector=1"
-    },
-    {
-      "source": "/api/(.*)",
-      "destination": "/api/$1"
-    },
-    {
-      "source": "/:page(pricing|features|templates|signup|about|blog|careers|changelog|contact|docs|media|privacy|security|terms|login)",
-      "destination": "/marketing-:page.html"
-    },
-    {
-      "source": "/((?!sitemap\\.xml|robots\\.txt|googlee25dd3d615b4d131\\.html|share-the-link-logo\\.jpg|videos/.*\\.mp4|favicon\\.ico|assets/|images/|blueprints/|placeholder\\.svg|spa\\.html|marketing-[a-z]+\\.html).+)",
-      "destination": "/spa.html"
+      "source": "/connectorstagingdemo",
+      "destination": "/demo.html"
     }
-  ],
-  "crons": [
-    {
-      "path": "/api/ai-agent?action=agents&op=cron",
-      "schedule": "0 7 * * *"
-    },
-    {
-      "path": "/api/analytics-data?scope=social&op=cron",
-      "schedule": "0 9 * * *"
-    }
-  ],
-  "functions": {
-    "api/ai-agent.ts": {
-      "maxDuration": 60
-    },
-    "api/upload-video.ts": {
-      "maxDuration": 60
-    },
-    "api/analytics-data.ts": {
-      "maxDuration": 60
-    }
-  }
+  ]
 }
