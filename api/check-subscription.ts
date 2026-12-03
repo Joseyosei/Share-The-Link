@@ -1,5 +1,5 @@
 import { billingMode,validCheckoutReturn,verifiedSubscriptionTier,subscriptionStripeKey } from "./_lib/subscription-safety.js";
-import { resolvePlan,usageSnapshot } from "./_lib/entitlements.js";
+import { resolvePlan,resolveFeaturePlan,hasAdminDashboardGrant,usageSnapshot } from "./_lib/entitlements.js";
 import { PLAN_POLICY,identifyPaidTier } from "../src/lib/plan-policy.js";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import Stripe from "stripe";
@@ -57,7 +57,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   if(action==="usage"){
-    try{const {tier}=await resolvePlan(auth.userId,auth.email);return res.json(await usageSnapshot(auth.userId,tier));}
+    try{const {tier}=await resolveFeaturePlan(auth.userId,auth.email);return res.json(await usageSnapshot(auth.userId,tier));}
     catch(error){return res.status(503).json({error:"Plan usage unavailable; verify billing and migrations."});}
   }
   // --- ACTION: cancel / reactivate subscription ---
@@ -132,10 +132,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
   }
 
-  // Verified Stripe identity, not client-writable subscription rows.
+  // Access is separate from Stripe: do not fabricate a subscription or billing dates.
+  const complimentary = await hasAdminDashboardGrant(auth.userId);
   try{
-   const {tier,subscription:sub}=await resolvePlan(auth.userId,auth.email);
+   const {tier:billingTier,subscription:sub}=await resolvePlan(auth.userId,auth.email);
+   const tier = complimentary && billingTier !== "enterprise" ? "business" : billingTier;
    const item=sub?.items.data[0] as any;
-   return res.json({subscribed:!!sub,tier,planName:PLAN_POLICY[tier].name,subscriptionId:sub?.id,status:sub?.status,currentPeriodStart:item?.current_period_start?new Date(item.current_period_start*1000).toISOString():null,currentPeriodEnd:item?.current_period_end?new Date(item.current_period_end*1000).toISOString():null,cancelAtPeriodEnd:sub?.cancel_at_period_end});
-  }catch(error){console.error("Plan check unavailable");return res.status(503).json({error:"Billing verification unavailable. Contact support if you have a legacy subscription."});}
+   return res.json({subscribed:!!sub,tier,billingTier,complimentary,planName:PLAN_POLICY[tier].name,subscriptionId:sub?.id,status:sub?.status,currentPeriodStart:item?.current_period_start?new Date(item.current_period_start*1000).toISOString():null,currentPeriodEnd:item?.current_period_end?new Date(item.current_period_end*1000).toISOString():null,cancelAtPeriodEnd:sub?.cancel_at_period_end});
+  }catch(error){
+    console.error("Plan check unavailable");
+    if (complimentary) return res.json({subscribed:false,tier:"business",complimentary:true,planName:PLAN_POLICY.business.name,billingUnavailable:true});
+    return res.status(503).json({error:"Billing verification unavailable. Contact support if you have a legacy subscription."});
+  }
 }

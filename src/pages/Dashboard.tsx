@@ -185,9 +185,9 @@ const Dashboard = () => {
                     <h1 className="text-2xl sm:text-3xl font-bold text-foreground truncate">
                       Welcome back, {firstName}!
                     </h1>
-                    {subscription?.subscribed && (
+                    {(subscription?.subscribed || subscription?.complimentary) && (
                       <Badge className="bg-gradient-to-r from-amber-500 to-orange-500 text-white text-xs border-0 px-2.5 py-1 flex-shrink-0">
-                        {subscription.tier?.toUpperCase() || "PRO"} Plan
+                        {subscription.complimentary ? "Pro & Business access" : (subscription.tier.toUpperCase() + " Plan")}
                       </Badge>
                     )}
                   </div>
@@ -202,7 +202,7 @@ const Dashboard = () => {
                 <Button variant="outline" onClick={() => { void copyProfile(); }}><Copy className="w-4 h-4 mr-2" /> Copy link</Button>
                 <Button asChild className="gradient-button text-primary-foreground"><a href={profilePath} target="_blank" rel="noopener noreferrer">View profile</a></Button>
               </>}
-              {!subscriptionLoading && !subscription.subscribed && <Button variant="outline" asChild><Link to="/pricing">Compare plans</Link></Button>}
+              {!subscriptionLoading && !subscription.subscribed && !subscription.complimentary && <Button variant="outline" asChild><Link to="/pricing">Compare plans</Link></Button>}
             </div>
           </div>
 
@@ -228,7 +228,7 @@ const Dashboard = () => {
                 />
               </div>
 
-              {!loading && profile && <CreatorOnboarding key={"onboarding:"+profile.user_id} userId={profile.user_id} profileReady={Boolean(profile.full_name?.trim() && profile.avatar_url?.trim())} hasPage={Boolean(profilePath)} activeLinks={stats.activeLinks} totalLinks={stats.totalLinks} isFree={!subscriptionLoading && !subscription.subscribed} onAdd={()=>setIsAddModalOpen(true)} onCopy={copyProfile}/>} 
+              {!loading && profile && <CreatorOnboarding key={"onboarding:"+profile.user_id} userId={profile.user_id} profileReady={Boolean(profile.full_name?.trim() && profile.avatar_url?.trim())} hasPage={Boolean(profilePath)} activeLinks={stats.activeLinks} totalLinks={stats.totalLinks} isFree={!subscriptionLoading && !subscription.subscribed && !subscription.complimentary} onAdd={()=>setIsAddModalOpen(true)} onCopy={copyProfile}/>}
               {!loading && profile && <PlanUsage key={"usage:"+profile.user_id}/>}
               <section aria-label="Creator workspace" className="space-y-3">
                 <h2 className="text-xl font-semibold">Grow your business</h2>

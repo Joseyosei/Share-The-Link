@@ -3,7 +3,7 @@ import {randomUUID} from "node:crypto";
 import {handleCors} from "./cors.js";
 import {verifyAuth,unauthorized} from "./auth.js";
 import {isRateLimited,getClientIp,tooManyRequests} from "./rate-limit.js";
-import {entitlementDb,resolvePlan} from "./entitlements.js";
+import {entitlementDb,resolveFeaturePlan} from "./entitlements.js";
 import {randomSecret,digest,sameSecret,seal,unseal} from "./social-crypto.js";
 import {authorizeUrl,configured,exchange,refresh,revoke,fetchFeed,type Tokens} from "./social-providers.js";
 import {PROVIDERS,isProvider,publicItems,type Provider} from "../../src/lib/social-content.js";
@@ -14,7 +14,7 @@ const aad=(u:string,p:string)=>u+":"+p;
 const day=86400000;
 const publicFields="provider,status,published,media,pins,last_sync,access_until,next_sync,account_name";
 const fresh=(row:any)=>row.status==="connected"&&Date.parse(row.access_until)>Date.now()&&Date.parse(row.last_sync)>Date.now()-2*day;
-async function paid(userId:string,email?:string){return (await resolvePlan(userId,email)).tier!=="free";}
+async function paid(userId:string,email?:string){return (await resolveFeaturePlan(userId,email)).tier!=="free";}
 async function sync(db:ReturnType<typeof entitlementDb>,userId:string,p:Provider,force=false){
  if(!available(p))return "unavailable";
  const lease=randomUUID();

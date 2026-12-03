@@ -56,9 +56,9 @@ export const Pricing = () => {
                 {tier==="business" && <Link className="text-sm underline" to="/contact">Ask about Business</Link>}
                 {tier==="free"
                   ? <Button asChild className="mt-auto"><Link to="/signup">Create your free page</Link></Button>
-                  : <Button className="mt-auto" variant="outline" disabled={checkoutLoading||loading}
+                  : <Button className="mt-auto" variant="outline" disabled={checkoutLoading || loading || (subscription.complimentary && !subscription.subscribed)}
                     onClick={()=>{ if(subscription.subscribed) void openCustomerPortal(); else void startCheckout(tier,interval); }}>
-                    {subscription.subscribed ? "Manage subscription" : "Choose "+plan.name}
+                    {subscription.subscribed ? "Manage subscription" : subscription.complimentary ? "Access included" : "Choose "+plan.name}
                   </Button>}
               </CardContent>
             </Card>;

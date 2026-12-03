@@ -28,6 +28,7 @@ vi.mock('stripe',async (original)=>{
  }}}}
 })
 vi.mock('@supabase/supabase-js',()=>({createClient:()=>({from:(table:string)=>{
+ if(table==='admin_users')return {select:()=>({eq:(_:string,id:string)=>({maybeSingle:async()=>({data:id===f.user&&process.env.FIXTURE_ADMIN_ROLE?{role:process.env.FIXTURE_ADMIN_ROLE}:null,error:null})})})}
  expect(table).toBe('user_subscriptions')
  return {
   select:()=>({eq:(_:string,id:string)=>({maybeSingle:async()=>({data:f.db.get(id)||null,error:null})})}),
@@ -62,6 +63,7 @@ async function deliver(eventType:string,obj:any,livemode=false,valid=true){
  const r=res(); await webhook(req as any,r as any);return r
 }
 beforeEach(()=>{
+ vi.stubEnv('STL_COMPLIMENTARY_ADMIN_USER_ID','');vi.stubEnv('FIXTURE_ADMIN_ROLE','');
  f.sessions.clear(); f.subs.clear(); f.db.clear(); f.customers.clear(); f.requests.length=0; f.authenticated=true
  vi.stubEnv('VERCEL_ENV','preview');vi.stubEnv('STRIPE_SECRET_KEY','sk_test_smoke_fixture')
  vi.stubEnv('STL_LIVE_SUBSCRIPTIONS','false');vi.stubEnv('SUBSCRIPTION_CHECKOUT_ENABLED','true')
@@ -97,3 +99,15 @@ it('requires login and rejects an unenabled preview before creating Stripe sessi
  expect((await post(checkout,{tier:'business'})).statusCode).toBe(503)
  expect(f.requests).toHaveLength(0)
 })
+
+it("grants feature access without creating an admin subscription", async () => {
+ vi.stubEnv('STL_COMPLIMENTARY_ADMIN_USER_ID',f.user);
+ vi.stubEnv('FIXTURE_ADMIN_ROLE','super_admin');
+ const status=await post(confirm,{});
+ expect(status.body).toMatchObject({complimentary:true,subscribed:false,tier:'business',billingTier:'free'});
+ expect(status.body.subscriptionId).toBeUndefined();
+ expect((await post(checkout,{tier:'business'})).statusCode).toBe(409);
+ expect(f.requests).toHaveLength(0);
+ vi.stubEnv('FIXTURE_ADMIN_ROLE','admin');
+ expect((await post(confirm,{})).body).toMatchObject({complimentary:false,subscribed:false,tier:'free'});
+});

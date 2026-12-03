@@ -667,10 +667,10 @@ const DashboardSettings = () => {
                       <AlertTriangle className="w-3.5 h-3.5" />
                       Cancels soon
                     </span>
-                  ) : subscription?.subscribed ? (
+                  ) : (subscription?.subscribed || subscription?.complimentary) ? (
                     <span className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-500 text-sm font-medium">
                       <CheckCircle className="w-3.5 h-3.5" />
-                      Active
+                      {subscription.complimentary && !subscription.subscribed ? "Complimentary" : "Active"}
                     </span>
                   ) : (
                     <span className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-muted text-muted-foreground text-sm font-medium">
@@ -680,11 +680,18 @@ const DashboardSettings = () => {
                 </div>
               </div>
 
-              {subscription?.subscribed && subscription.tier !== "free" && (
+              {subscription?.complimentary && (
+                <p className="rounded-lg border bg-muted p-3 text-sm text-foreground">
+                  Complimentary Pro and Business dashboard access is active. It is not a paid subscription and does not change existing Stripe billing.
+                  {subscription.billingUnavailable && " Billing details are temporarily unavailable."}
+                </p>
+              )}
+
+              {subscription?.subscribed && (subscription.billingTier ?? subscription.tier) !== "free" && (
                 <div className="text-sm text-muted-foreground space-y-1">
                   <p>
                     Price: <span className="text-foreground font-medium">
-                      {subscription.tier === "pro" ? "\u00A37/mo" : subscription.tier === "business" ? "\u00A323/mo" : "\u00A3100/mo"}
+                      {(subscription.billingTier ?? subscription.tier) === "pro" ? "\u00A37/mo" : (subscription.billingTier ?? subscription.tier) === "business" ? "\u00A323/mo" : "\u00A3100/mo"}
                     </span>
                   </p>
                   {subscription.currentPeriodEnd && (
@@ -783,7 +790,7 @@ const DashboardSettings = () => {
               )}
 
               {/* Upgrade CTA for free users */}
-              {(!subscription?.subscribed || subscription.tier === "free") && (
+              {(!subscription?.complimentary && (!subscription?.subscribed || subscription.tier === "free")) && (
                 <Button
                   asChild
                   className="w-full py-5 gradient-button text-primary-foreground hover:opacity-90"

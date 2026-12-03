@@ -2,7 +2,7 @@ import type { VercelRequest,VercelResponse } from "@vercel/node";
 import { handleCors } from "./cors.js";
 import { verifyAuth,unauthorized } from "./auth.js";
 import { isRateLimited,getClientIp,tooManyRequests } from "./rate-limit.js";
-import { entitlementDb,resolvePlan } from "./entitlements.js";
+import { entitlementDb,resolveFeaturePlan } from "./entitlements.js";
 import { defaultWebsite,validateWebsite,needsPremium,visibleWebsiteLinks,safeWebUrl,type WebsiteSource } from "../../src/lib/storefront-studio.js";
 import { isBlockedText,isBlockedUrl } from "../../src/lib/content-moderation.js";
 const checked=<T>(r:{data:T;error:any}):T=>{if(r.error)throw r.error;return r.data;};
@@ -33,7 +33,7 @@ export default async function handler(req:VercelRequest,res:VercelResponse){
   if(!profile?.username)return res.status(409).json({error:"Create a profile username first."});
   if(body.action==="load"){
    const row=checked(await db.from("creator_websites").select("draft,revision,published_at").eq("user_id",auth.userId).maybeSingle());
-   let tier=null;try{tier=(await resolvePlan(auth.userId,auth.email)).tier;}catch{/* Free publishing remains available. */}
+   let tier=null;try{tier=(await resolveFeaturePlan(auth.userId,auth.email)).tier;}catch{/* Free publishing remains available. */}
    return res.json({config:row?validateWebsite(row.draft):defaultWebsite(),revision:row?.revision||0,publishedAt:row?.published_at||null,tier,source:await sourceFor(db,profile)});
   }
   if(!["draft","publish","unpublish"].includes(body.action)||!Number.isSafeInteger(body.revision)||body.revision<0)return res.status(400).json({error:"Invalid action"});
@@ -42,7 +42,7 @@ export default async function handler(req:VercelRequest,res:VercelResponse){
    try{config=validateWebsite(body.config);}catch(e){return res.status(400).json({error:e instanceof Error?e.message:"Invalid website"});}
    if(config.sections.some(s=>isBlockedText(s.heading)||isBlockedText(s.body)))return res.status(400).json({error:"Section text violates content guidelines"});
    if(body.action==="publish"&&needsPremium(config)){
-    let tier;try{tier=(await resolvePlan(auth.userId,auth.email)).tier;}catch{return res.status(503).json({error:"Premium plan verification unavailable. Your published website is unchanged."});}
+    let tier;try{tier=(await resolveFeaturePlan(auth.userId,auth.email)).tier;}catch{return res.status(503).json({error:"Premium plan verification unavailable. Your published website is unchanged."});}
     if(tier==="free")return res.status(403).json({error:"Premium website publishing requires Creator Pro or Business.",code:"UPGRADE_REQUIRED"});
    }
   }
