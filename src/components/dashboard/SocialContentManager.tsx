@@ -3,13 +3,23 @@ import {Link} from "react-router-dom";
 import {Card,CardContent} from "@/components/ui/card";
 import {Button} from "@/components/ui/button";
 import {socialApi} from "@/lib/social-content-api";
-import {PROVIDER_LABEL,type Provider,type FeedItem} from "@/lib/social-content";
+import {isProvider,PROVIDER_LABEL,type Provider,type FeedItem} from "@/lib/social-content";
 type Account={provider:Provider;configured:boolean;status:string;published:boolean;accountName:string|null;lastSync:string|null;due:boolean;items:FeedItem[]};
+function validConnectionList(value: unknown): value is {premium:boolean;providers:Account[]} {
+ if (!value || typeof value !== "object" || !("premium" in value) || typeof value.premium !== "boolean" ||
+    !("providers" in value) || !Array.isArray(value.providers)) return false;
+ return value.providers.every(account => account && isProvider(account.provider) && Array.isArray(account.items));
+}
+async function connectionList() {
+ const value: unknown = await socialApi({action:"list"});
+ if (!validConnectionList(value)) throw Error("Social connections are unavailable. Manual links still work.");
+ return value;
+}
 export function SocialContentManager(){
  const [data,setData]=useState<{premium:boolean;providers:Account[]}|null>(null),[error,setError]=useState(""),[message,setMessage]=useState(""),[busy,setBusy]=useState(false);
  const lock=useRef(false),auto=useRef(false);
- const load=async()=>{const v=await socialApi({action:"list"});setData(v);return v as {premium:boolean;providers:Account[]};};
- useEffect(()=>{let cancelled=false;socialApi({action:"list"}).then(async v=>{if(cancelled)return;setData(v);if(v.premium&&!auto.current){auto.current=true;for(const r of v.providers.filter((a:Account)=>a.due&&a.configured).slice(0,3)){if(cancelled)break;try{await socialApi({action:"sync",provider:r.provider});}catch{/* manual retry remains available */}}if(!cancelled)await load();}}).catch(()=>{if(!cancelled)setError("Social connections are unavailable. Manual links still work.");});return()=>{cancelled=true;};},[]);
+ const load=async()=>{const v=await connectionList();setData(v);return v;};
+ useEffect(()=>{let cancelled=false;connectionList().then(async v=>{if(cancelled)return;setData(v);if(v.premium&&!auto.current){auto.current=true;for(const r of v.providers.filter((a:Account)=>a.due&&a.configured).slice(0,3)){if(cancelled)break;try{await socialApi({action:"sync",provider:r.provider});}catch{/* manual retry remains available */}}if(!cancelled)await load();}}).catch(()=>{if(!cancelled)setError("Social connections are unavailable. Manual links still work.");});return()=>{cancelled=true;};},[]);
  const action=async(provider:Provider,op:string,extra:Record<string,unknown>={})=>{
   if(lock.current)return;lock.current=true;setBusy(true);setError("");setMessage("");
   try{
