@@ -51,3 +51,7 @@ The following environment variables are required:
 ## Deployment
 
 Deploy to Vercel or any Node.js-compatible hosting platform.
+
+## License
+
+Share The Link is proprietary and is not offered under an open-source license. See the [proprietary software notice](LICENSE) for reuse restrictions and GitHub's public-fork exception.
