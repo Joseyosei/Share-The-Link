@@ -341,7 +341,7 @@ const Profile = () => {
   const [introVideoUrl, setIntroVideoUrl] = useState<string | null>(null);
   const [spotifyTrackUrl, setSpotifyTrackUrl] = useState<string | null>(null);
   const [viewerDarkMode, setViewerDarkMode] = useState<boolean | null>(null); // null = use theme default
-  const [tipSettings, setTipSettings] = useState<{ is_enabled: boolean; suggested_amounts: number[]; custom_message: string; currency: string } | null>(null);
+  const [tipSettings, setTipSettings] = useState<{ username: string; is_enabled: boolean; suggested_amounts: number[]; custom_message: string; currency: string } | null>(null);
   const [creatorTimezone, setCreatorTimezone] = useState<string | null>(null);
   const [profileViews, setProfileViews] = useState<number | null>(null);
   const [creatorLocation, setCreatorLocation] = useState<string | null>(null);
@@ -360,6 +360,7 @@ const Profile = () => {
   const [publishedForms, setPublishedForms] = useState<{ id: string; title: string; description: string | null; category: string }[]>([]);
 
   useEffect(() => {
+    let active = true;
     const fetchProfile = async () => {
       if (!username) {
         setNotFound(true);
@@ -463,12 +464,10 @@ const Profile = () => {
 
         // Fetch tip jar settings
         try {
-          const { data: tipData } = await supabase
+          const { data: tipData, error: tipError } = await supabase
             .rpc('get_tip_settings', { lookup_username: username });
-          if (tipData && tipData.length > 0) {
-            setTipSettings(tipData[0] as any);
-          }
-        } catch {} // RPC may not exist yet
+          if (active) setTipSettings(!tipError && tipData?.[0] ? { ...tipData[0], username } : null);
+        } catch { if (active) setTipSettings(null); } // RPC may not exist yet
 
         // Fetch subscriber count for follower display
         try {
@@ -517,6 +516,7 @@ const Profile = () => {
     };
 
     fetchProfile();
+    return () => { active = false; };
   }, [username]);
 
   const viewedProfile = useRef<string|null>(null);
@@ -986,14 +986,14 @@ const Profile = () => {
           <TestimonialsWidget username={username || ""} textColor={currentTheme.textColor} />
 
           {/* Tip Jar */}
-          {tipSettings?.is_enabled && (
+          {tipSettings?.is_enabled && tipSettings.username === username && (
             <TipJar
+              key={username}
               username={username || ""}
               suggestedAmounts={tipSettings.suggested_amounts}
               customMessage={tipSettings.custom_message}
               currency={tipSettings.currency}
               textColor={currentTheme.textColor}
-              creatorId={creatorId || undefined}
             />
           )}
 

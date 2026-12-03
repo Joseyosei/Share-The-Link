@@ -3,6 +3,7 @@ import { identifyPaidTier } from "../../src/lib/plan-policy.js";
 import { recordFounderEvent } from "../_lib/founder-events.js";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import Stripe from "stripe";
+import { profileTipWebhook } from "../_lib/tip-jar.js";
 import { commerceWebhook } from "../_lib/digital-commerce.js";
 import { createClient } from "@supabase/supabase-js";
 
@@ -88,7 +89,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
-    if(event.account){ await commerceWebhook(event); return res.status(200).json({received:true}); }
+    if(event.account){ if (!(await profileTipWebhook(event))) await commerceWebhook(event); return res.status(200).json({received:true}); }
     const mode=billingMode();
     if(!mode||event.livemode!==(mode==="live"))return res.status(400).json({error:"Billing event mode mismatch"});
     switch (event.type) {

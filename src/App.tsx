@@ -53,6 +53,7 @@ import DashboardTipJar from "./pages/DashboardTipJar";
 import DashboardAutoReply from "./pages/DashboardAutoReply";
 import DashboardWebhooks from "./pages/DashboardWebhooks";
 import DashboardTeam from "./pages/DashboardTeam";
+import AcceptTeamInvite from "./pages/AcceptTeamInvite";
 import DashboardDomains from "./pages/DashboardDomains";
 import DashboardABTesting from "./pages/DashboardABTesting";
 import DashboardForms from "./pages/DashboardForms";
@@ -83,6 +84,7 @@ const App = () => (
           <Route path="/pricing" element={<PricingPage />} />
           <Route path="/signup" element={<Signup />} />
           <Route path="/login" element={<Login />} />
+          <Route path="/team-invite/:inviteId" element={<AcceptTeamInvite />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route path="/auth/callback" element={<AuthCallback />} />
           <Route path="/about" element={<AboutPage />} />

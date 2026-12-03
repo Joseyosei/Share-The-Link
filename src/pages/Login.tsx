@@ -7,6 +7,8 @@ import { Logo } from "@/components/Logo";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 
+import { isTeamInviteId, teamInvitePath } from "@/lib/team-invite";
+
 const Login = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -18,8 +20,12 @@ const Login = () => {
   const [formData, setFormData] = useState({ email: "", password: "" });
   const [error, setError] = useState("");
 
+  const searchParams = new URLSearchParams(location.search);
+  const requestedInvite = searchParams.get("teamInvite");
+  const inviteId = isTeamInviteId(requestedInvite) ? requestedInvite : null;
   const getRedirectUrl = () => {
-    if(new URLSearchParams(location.search).get("next")==="pricing")return "/pricing";
+    if (inviteId) return teamInvitePath(inviteId);
+    if (searchParams.get("next") === "pricing") return "/pricing";
     return (location.state as { from?: { pathname: string } })?.from?.pathname || "/dashboard";
   };
 
@@ -102,7 +108,7 @@ const Login = () => {
           <h1 className="text-3xl font-bold text-foreground mb-2">Welcome back</h1>
           <p className="text-muted-foreground mb-6">
             Don't have an account?{" "}
-            <Link to="/signup" className="text-primary font-medium hover:underline">
+            <Link to={inviteId ? `/signup?teamInvite=${inviteId}` : "/signup"} className="text-primary font-medium hover:underline">
               Sign up
             </Link>
           </p>

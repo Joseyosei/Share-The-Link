@@ -1,5 +1,5 @@
-import { useState, useEffect } from "react";
-import { Users, Plus, Trash2, Mail, Shield, Eye, Pencil, CheckCircle, XCircle } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Copy, Mail, Plus, Trash2, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -7,265 +7,250 @@ import { Sidebar } from "@/components/dashboard/Sidebar";
 import { MobileSidebar } from "@/components/dashboard/MobileSidebar";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import { useUserProfile } from "@/hooks/useUserProfile";
+import { useAuth } from "@/contexts/AuthContext";
 import { authFetch } from "@/lib/auth-fetch";
+import { teamInvitePath } from "@/lib/team-invite";
+
+const ROLES = ["admin", "editor", "viewer"] as const;
+type TeamRole = (typeof ROLES)[number];
 
 interface TeamMember {
   id: string;
   member_email: string;
-  member_id: string | null;
-  role: string;
+  role: TeamRole;
   status: string;
   invited_at: string;
-  accepted_at: string | null;
+  email_queued_at: string | null;
 }
 
-const ROLES = [
-  { value: "admin", label: "Admin", description: "Full access to all settings", icon: Shield },
-  { value: "editor", label: "Editor", description: "Can edit links and content", icon: Pencil },
-  { value: "viewer", label: "Viewer", description: "View-only access to dashboard", icon: Eye },
-];
+const TEAM_COLUMNS = "id, member_email, role, status, invited_at, email_queued_at";
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const isExpired = (member: TeamMember) => Date.now() - new Date(member.invited_at).getTime() > 30 * 24 * 60 * 60 * 1000;
+const labelRole = (role: TeamRole) => role.charAt(0).toUpperCase() + role.slice(1);
 
 const DashboardTeam = () => {
   const { toast } = useToast();
-  const { profile } = useUserProfile();
+  const { user } = useAuth();
   const [members, setMembers] = useState<TeamMember[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [showInvite, setShowInvite] = useState(false);
   const [inviteEmail, setInviteEmail] = useState("");
-  const [inviteRole, setInviteRole] = useState("editor");
-  const [sending, setSending] = useState(false);
+  const [inviteRole, setInviteRole] = useState<TeamRole>("editor");
+  const [saving, setSaving] = useState(false);
+  const [busyIds, setBusyIds] = useState<string[]>([]);
+  const [copyUrl, setCopyUrl] = useState("");
 
-  useEffect(() => {
-    fetchMembers();
-  }, []);
-
-  const fetchMembers = async () => {
+  const ownerId = user?.id;
+  const fetchMembers = useCallback(async () => {
+    if (!ownerId) return;
+    setLoading(true);
+    setLoadError("");
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-
-      const { data, error } = await supabase
-        .from("team_members")
-        .select("*")
-        .eq("owner_id", user.id)
-        .order("invited_at", { ascending: false });
-
-      if (error) throw error;
-      setMembers((data || []) as TeamMember[]);
-    } catch (err) {
-      console.error("Error:", err);
+      const { data, error } = await supabase.from("creator_team_members")
+        .select(TEAM_COLUMNS).eq("owner_id", ownerId).order("invited_at", { ascending: false });
+      if (error) {
+        setLoadError(error.code === "PGRST205" || error.code === "42P01"
+          ? "Team invitations aren’t set up on this deployment yet."
+          : "Couldn’t load your team. Try again.");
+      } else if (!Array.isArray(data)) {
+        setLoadError("Couldn’t verify your team. Try again.");
+      } else {
+        setMembers(data as TeamMember[]);
+      }
+    } catch {
+      setLoadError("Couldn’t load your team. Try again.");
     } finally {
       setLoading(false);
     }
+  }, [ownerId]);
+
+  useEffect(() => { void fetchMembers(); }, [fetchMembers]);
+
+  const sendEmail = async (member: TeamMember) => {
+    setBusyIds((prev) => [...prev, member.id]);
+    try {
+      const response = await authFetch("/api/send-team-invite", {
+        method: "POST", body: JSON.stringify({ inviteId: member.id }),
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok || result?.emailQueued !== true) {
+        toast({
+          title: "Email not confirmed",
+          description: result?.code === "EMAIL_UNAVAILABLE"
+            ? "Email is unavailable. Copy the invitation link to share it directly."
+            : "The invitation is saved. Copy its link or wait a minute and retry.",
+          variant: "destructive",
+        });
+        return;
+      }
+      setMembers((prev) => prev.map((row) => row.id === member.id
+        ? { ...row, email_queued_at: new Date().toISOString() } : row));
+      toast({ title: "Invitation email queued", description: "The email service accepted it. Inbox delivery isn’t confirmed." });
+    } catch {
+      toast({ title: "Email not confirmed", description: "The invitation is saved. Copy its link or retry.", variant: "destructive" });
+    } finally {
+      setBusyIds((prev) => prev.filter((id) => id !== member.id));
+    }
   };
 
-  const handleInvite = async () => {
-    if (!inviteEmail.trim() || !inviteEmail.includes("@")) {
-      toast({ title: "Invalid email", variant: "destructive" });
+  const handleInvite = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!ownerId || saving) return;
+    const email = inviteEmail.trim().toLowerCase();
+    if (email.length > 254 || !EMAIL_PATTERN.test(email)) {
+      toast({ title: "Enter a valid email address", variant: "destructive" });
+      return;
+    }
+    if (email === user.email?.toLowerCase()) {
+      toast({ title: "You already own this team", variant: "destructive" });
       return;
     }
 
-    setSending(true);
+    setSaving(true);
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-
-      const { data, error } = await supabase
-        .from("team_members")
-        .insert({
-          owner_id: user.id,
-          member_email: inviteEmail.trim().toLowerCase(),
-          role: inviteRole,
-        })
-        .select()
-        .single();
-
-      if (error) {
-        if (error.message.includes("duplicate") || error.message.includes("unique")) {
-          toast({ title: "Already invited", description: "This person is already on your team", variant: "destructive" });
-        } else {
-          throw error;
-        }
-      } else {
-        setMembers((prev) => [data as TeamMember, ...prev]);
-
-        // Send invite email in background
-        try {
-          await authFetch("/api/send-team-invite", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              memberEmail: inviteEmail.trim().toLowerCase(),
-              role: inviteRole,
-              ownerName: profile?.full_name || "A creator",
-            }),
-          });
-        } catch {
-          // Email send failure is non-blocking; invite is already saved
-          console.warn("Team invite email failed to send");
-        }
-
-        setInviteEmail("");
-        setShowInvite(false);
-        toast({ title: "Invite sent!", description: `${inviteEmail} has been invited as ${inviteRole}` });
+      const { data, error } = await supabase.from("creator_team_members")
+        .insert({ owner_id: ownerId, member_email: email, role: inviteRole }).select(TEAM_COLUMNS).single();
+      if (error || !data) {
+        toast({
+          title: error?.code === "23505" ? "Already invited" : "Invitation couldn’t be saved",
+          description: error?.code === "23505" ? "Find the existing invitation below to copy its link or retry the email." : "Refresh the team list before trying again.",
+          variant: "destructive",
+        });
+        return;
       }
+      const member = data as TeamMember;
+      setMembers((prev) => [member, ...prev]);
+      setInviteEmail("");
+      setShowInvite(false);
+      await sendEmail(member);
     } catch {
-      toast({ title: "Error", description: "Failed to send invite", variant: "destructive" });
+      toast({ title: "Invitation couldn’t be confirmed", description: "Refresh the team list before trying again.", variant: "destructive" });
     } finally {
-      setSending(false);
+      setSaving(false);
     }
   };
 
-  const handleRemove = async (id: string) => {
-    const { error } = await supabase.from("team_members").delete().eq("id", id);
-    if (!error) {
-      setMembers((prev) => prev.filter((m) => m.id !== id));
-      toast({ title: "Member removed" });
+  const changeMember = async (id: string, role?: TeamRole) => {
+    if (!ownerId || busyIds.includes(id)) return;
+    setBusyIds((prev) => [...prev, id]);
+    try {
+      const table = supabase.from("creator_team_members");
+      const query = role === undefined ? table.delete() : table.update({ role });
+      const { data, error } = await query.eq("id", id).eq("owner_id", ownerId).select("id").maybeSingle();
+      if (error || !data) throw Error("No member changed");
+      setMembers((prev) => role === undefined ? prev.filter((row) => row.id !== id)
+        : prev.map((row) => row.id === id ? { ...row, role } : row));
+      setCopyUrl("");
+      toast({ title: role === undefined ? "Team entry removed" : "Role label updated" });
+    } catch {
+      toast({ title: role === undefined ? "Couldn’t remove this team entry" : "Couldn’t update the role", variant: "destructive" });
+    } finally {
+      setBusyIds((prev) => prev.filter((busyId) => busyId !== id));
     }
   };
 
-  const handleRoleChange = async (id: string, newRole: string) => {
-    const { error } = await supabase.from("team_members").update({ role: newRole }).eq("id", id);
-    if (!error) {
-      setMembers((prev) => prev.map((m) => (m.id === id ? { ...m, role: newRole } : m)));
-      toast({ title: "Role updated" });
+  const copyInvite = async (id: string) => {
+    const url = new URL(teamInvitePath(id), window.location.origin).toString();
+    try {
+      await navigator.clipboard.writeText(url);
+      toast({ title: "Invitation link copied" });
+    } catch {
+      setCopyUrl(url);
     }
-  };
-
-  const statusColor = (status: string) => {
-    if (status === "accepted") return "bg-green-100 text-green-700";
-    if (status === "declined") return "bg-red-100 text-red-700";
-    return "bg-yellow-100 text-yellow-700";
   };
 
   return (
     <div className="min-h-screen bg-muted liquid-glass-muted overflow-x-hidden">
       <Sidebar />
       <MobileSidebar />
-
       <main className="lg:ml-64 px-4 sm:px-6 lg:px-8 pb-8 pt-20 lg:pt-8">
         <div className="max-w-4xl mx-auto">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
             <div>
-              <h1 className="text-2xl sm:text-3xl font-bold text-foreground flex items-center gap-3">
-                <Users className="w-7 h-7 text-primary" />
-                Team
-              </h1>
-              <p className="text-muted-foreground text-sm mt-1">
-                Invite team members to help manage your profile and content.
-              </p>
+              <h1 className="text-2xl sm:text-3xl font-bold text-foreground flex items-center gap-3"><Users className="w-7 h-7 text-primary" /> Team</h1>
+              <p className="text-muted-foreground text-sm mt-1">Invite people and track who accepts. Role labels don’t grant shared dashboard access yet.</p>
             </div>
-            <Button onClick={() => setShowInvite(!showInvite)} className="gap-2">
-              <Plus className="w-4 h-4" />
-              Invite Member
+            <Button onClick={() => setShowInvite(!showInvite)} disabled={loading || !!loadError || !ownerId} className="gap-2">
+              <Plus className="w-4 h-4" /> Invite Member
             </Button>
           </div>
 
-          {/* Invite Form */}
-          {showInvite && (
+          {showInvite && !loadError && (
             <Card className="mb-8">
-              <CardHeader>
-                <CardTitle className="text-base">Invite a Team Member</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div>
-                  <label className="text-sm font-medium block mb-1">Email address</label>
-                  <input
-                    type="email"
-                    value={inviteEmail}
-                    onChange={(e) => setInviteEmail(e.target.value)}
-                    placeholder="teammate@example.com"
-                    className="w-full px-3 py-2 rounded-xl border-2 border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-                  />
-                </div>
-                <div>
-                  <label className="text-sm font-medium block mb-2">Role</label>
-                  <div className="grid sm:grid-cols-3 gap-3">
-                    {ROLES.map((role) => (
-                      <button
-                        key={role.value}
-                        onClick={() => setInviteRole(role.value)}
-                        className={`p-3 rounded-xl border-2 text-left transition-all ${
-                          inviteRole === role.value
-                            ? "border-primary bg-primary/5"
-                            : "border-border hover:border-primary/50"
-                        }`}
-                      >
-                        <role.icon className="w-4 h-4 mb-1 text-primary" />
-                        <p className="text-sm font-medium">{role.label}</p>
-                        <p className="text-[10px] text-muted-foreground">{role.description}</p>
-                      </button>
-                    ))}
+              <CardHeader><CardTitle className="text-base">Invite a Team Member</CardTitle></CardHeader>
+              <CardContent>
+                <form className="space-y-4" onSubmit={handleInvite}>
+                  <div>
+                    <label htmlFor="invite-email" className="text-sm font-medium block mb-1">Email address</label>
+                    <input id="invite-email" type="email" required maxLength={254} value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)}
+                      placeholder="teammate@example.com" className="w-full px-3 py-2 rounded-xl border border-border bg-background text-sm" />
                   </div>
-                </div>
-                <div className="flex gap-2 pt-2">
-                  <Button onClick={handleInvite} disabled={sending}>
-                    {sending ? "Sending..." : "Send Invite"}
-                  </Button>
-                  <Button variant="outline" onClick={() => setShowInvite(false)}>Cancel</Button>
-                </div>
+                  <div>
+                    <label htmlFor="invite-role" className="text-sm font-medium block mb-1">Role label</label>
+                    <select id="invite-role" value={inviteRole} onChange={(e) => setInviteRole(e.target.value as TeamRole)}
+                      className="rounded-lg border border-border bg-background px-3 py-2 text-sm">
+                      {ROLES.map((role) => <option key={role} value={role}>{labelRole(role)}</option>)}
+                    </select>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button type="submit" disabled={saving}>{saving ? "Saving…" : "Send Invite"}</Button>
+                    <Button type="button" variant="outline" onClick={() => setShowInvite(false)}>Cancel</Button>
+                  </div>
+                </form>
               </CardContent>
             </Card>
           )}
 
-          {/* Members List */}
-          {loading ? (
-            <div className="space-y-3">
-              {[1, 2].map((i) => <div key={i} className="h-20 bg-background rounded-xl animate-pulse" />)}
-            </div>
+          {copyUrl && <Card className="mb-4"><CardContent className="pt-4">
+            <label htmlFor="team-copy-url" className="text-sm font-medium">Copy this invitation link to share with the recipient</label>
+            <input id="team-copy-url" readOnly value={copyUrl} onFocus={(e) => e.target.select()} className="mt-2 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" />
+          </CardContent></Card>}
+
+          {loading ? <p role="status">Loading team…</p> : loadError ? (
+            <Card><CardContent className="space-y-3 pt-6">
+              <p role="alert">{loadError}</p>
+              <Button variant="outline" onClick={fetchMembers}>Retry</Button>
+            </CardContent></Card>
           ) : members.length === 0 ? (
-            <Card>
-              <CardContent className="py-12 text-center">
-                <Users className="w-12 h-12 text-muted-foreground/30 mx-auto mb-3" />
-                <p className="text-muted-foreground text-sm">
-                  No team members yet. Invite someone to collaborate on your profile.
-                </p>
-              </CardContent>
-            </Card>
+            <Card><CardContent className="py-12 text-center">
+              <p className="text-muted-foreground text-sm">No team members or invitations yet.</p>
+            </CardContent></Card>
           ) : (
             <div className="space-y-3">
-              {members.map((member) => (
-                <Card key={member.id}>
-                  <CardContent className="pt-4 pb-4">
-                    <div className="flex items-center justify-between gap-4">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
-                          <Mail className="w-4 h-4 text-primary" />
-                        </div>
+              {members.map((member) => {
+                const busy = busyIds.includes(member.id);
+                const expired = member.status === "pending" && isExpired(member);
+                const canContact = member.status === "pending" && !expired;
+                return (
+                  <Card key={member.id}>
+                    <CardContent className="py-4">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div className="min-w-0">
                           <p className="text-sm font-medium truncate">{member.member_email}</p>
-                          <div className="flex items-center gap-2 mt-0.5">
-                            <Badge className={`${statusColor(member.status)} text-[10px] border-0`}>
-                              {member.status}
-                            </Badge>
-                            <span className="text-[10px] text-muted-foreground">
-                              Invited {new Date(member.invited_at).toLocaleDateString()}
-                            </span>
+                          <div className="flex flex-wrap items-center gap-2 mt-1 text-xs text-muted-foreground">
+                            <Badge variant="secondary">{expired ? "Expired" : member.status === "accepted" ? "Accepted" : member.status === "declined" ? "Declined" : "Pending"}</Badge>
+                            {canContact && <span>{member.email_queued_at ? "Email queued" : "Email not confirmed"}</span>}
                           </div>
+                          {expired && <p className="mt-1 text-xs text-muted-foreground">Remove this entry to create a fresh invitation.</p>}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <select aria-label={`Role label for ${member.member_email}`} disabled={busy} value={member.role}
+                            onChange={(e) => changeMember(member.id, e.target.value as TeamRole)} className="rounded-lg border border-border bg-background px-2 py-1 text-xs">
+                            {ROLES.map((role) => <option key={role} value={role}>{labelRole(role)}</option>)}
+                          </select>
+                          {canContact && <>
+                            <Button size="sm" variant="outline" onClick={() => copyInvite(member.id)}><Copy className="mr-1 h-3 w-3" /> Copy link</Button>
+                            <Button size="sm" variant="outline" disabled={busy} onClick={() => sendEmail(member)}><Mail className="mr-1 h-3 w-3" />{member.email_queued_at ? "Resend email" : "Retry email"}</Button>
+                          </>}
+                          <Button size="icon" variant="ghost" disabled={busy} aria-label={`Remove ${member.member_email}`}
+                            onClick={() => changeMember(member.id)}><Trash2 className="w-4 h-4 text-destructive" /></Button>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2 flex-shrink-0">
-                        <select
-                          value={member.role}
-                          onChange={(e) => handleRoleChange(member.id, e.target.value)}
-                          className="text-xs px-2 py-1 rounded-lg border border-border bg-background"
-                        >
-                          {ROLES.map((r) => (
-                            <option key={r.value} value={r.value}>{r.label}</option>
-                          ))}
-                        </select>
-                        <button
-                          onClick={() => handleRemove(member.id)}
-                          className="p-2 rounded-lg hover:bg-destructive/10 text-destructive transition"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
+                    </CardContent>
+                  </Card>
+                );
+              })}
             </div>
           )}
         </div>

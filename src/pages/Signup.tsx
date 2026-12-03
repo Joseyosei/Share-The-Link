@@ -8,10 +8,16 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { TEMPLATES } from "@/pages/TemplatesPage";
 
+import { isTeamInviteId, teamInvitePath } from "@/lib/team-invite";
+
 const Signup = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const templateId = searchParams.get("template");
+  const requestedInvite = searchParams.get("teamInvite");
+  const inviteId = isTeamInviteId(requestedInvite) ? requestedInvite : null;
+  const destination = inviteId ? teamInvitePath(inviteId) : "/dashboard";
+  const loginPath = inviteId ? `/login?teamInvite=${inviteId}` : "/login";
   const selectedTemplate = templateId ? TEMPLATES.find((t) => t.id === templateId) : null;
   const { toast } = useToast();
   const { isLoaded, isSignedIn } = useAuth();
@@ -24,9 +30,9 @@ const Signup = () => {
   // Redirect if already signed in
   useEffect(() => {
     if (isSignedIn) {
-      navigate("/dashboard", { replace: true });
+      navigate(destination, { replace: true });
     }
-  }, [isSignedIn, navigate]);
+  }, [isSignedIn, navigate, destination]);
 
   const validateForm = () => {
     const newErrors: Record<string, string> = {};
@@ -106,7 +112,7 @@ const Signup = () => {
         } else {
           toast({ title: "Account created!", description: "Welcome to Share The Link!" });
         }
-        window.location.href = "/dashboard";
+        window.location.href = destination;
         return;
       }
 
@@ -170,9 +176,10 @@ const Signup = () => {
             <h1 className="text-2xl font-bold text-foreground mb-2">Check your email</h1>
             <p className="text-muted-foreground mb-6">
               We've sent a confirmation link to <strong>{formData.email}</strong>. Click the link to activate your account.
+              {inviteId && " Then reopen the original team invitation to accept."}
             </p>
             <Link
-              to="/login"
+              to={loginPath}
               className="flex items-center justify-center gap-2 text-muted-foreground hover:text-foreground transition-colors"
             >
               <ArrowLeft className="w-4 h-4" />
@@ -213,7 +220,7 @@ const Signup = () => {
           )}
           <p className="text-muted-foreground mb-6">
             Already have an account?{" "}
-            <Link to="/login" className="text-primary font-medium hover:underline">
+            <Link to={loginPath} className="text-primary font-medium hover:underline">
               Log in
             </Link>
           </p>

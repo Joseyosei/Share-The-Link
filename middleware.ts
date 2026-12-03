@@ -25,140 +25,33 @@ function isBot(userAgent: string): boolean {
 
 const PRERENDERED_PAGES: Record<string, { title: string; description: string; content: string }> = {
   "/": {
-    title: "Share The Link - Free Link in Bio Platform for Creators",
-    description: "The ultimate link-in-bio platform for founders and creators. Showcase your products, content, and brand in one beautiful page. Free forever plan.",
+    title: "Share The Link - Free Link in Bio for Coaches and Creators",
+    description: "Create a free bio page for your best links, content, and next session. Add the links you already use and share one page with your audience.",
     content: `
-      <h1>One link to share everything you create</h1>
-      <p>The ultimate link-in-bio platform for founders and creators. Showcase your products, content, and brand in one beautiful page.</p>
-      <p>No credit card required. Free forever plan.</p>
-
-      <h2>How It Works</h2>
-      <ol>
-        <li><strong>AI Generates Your Page</strong> - Describe your campaign. AI builds a beautiful, conversion-optimized page instantly.</li>
-        <li><strong>Share to 7 Platforms</strong> - One click distributes to Instagram, TikTok, X, LinkedIn, Facebook, WhatsApp and Telegram.</li>
-        <li><strong>Go Live and Monetize</strong> - Stream live to your audience. Accept tips with a 90/10 creator-first split.</li>
-      </ol>
-
-      <h2>Why Share The Link</h2>
-      <ul>
-        <li><strong>AI Page Builder</strong> - Describe your business and get a professional page in 30 seconds.</li>
-        <li><strong>One-Click Distribution</strong> - Share to 7 platforms with a single click.</li>
-        <li><strong>Built-in Live Streaming</strong> - Stream directly from your dashboard with real-time chat and tips.</li>
-        <li><strong>One Link, Everything</strong> - Share all your products, content, and social profiles in one beautiful page.</li>
-        <li><strong>Built for Entrepreneurs</strong> - Sell products directly with zero transaction fees.</li>
-        <li><strong>No Ads, Ever</strong> - Your profile stays clean and professional.</li>
-        <li><strong>Lightning Fast</strong> - Sub-second page loads worldwide.</li>
-        <li><strong>Advanced Analytics</strong> - Track clicks, views, and conversions with detailed insights.</li>
-      </ul>
-
-      <h2>Ready to share everything with one link?</h2>
-      <p>Join thousands of creators and entrepreneurs who use Share The Link to grow their audience and monetize their content.</p>
-      <a href="/signup">Start for Free</a> | <a href="/pricing">View Pricing</a>
+      <h1>One bio link for your best content and your next session</h1>
+      <p>Put your booking page, resources, and social links on one free page, then share it wherever your audience already finds you.</p>
+      <p>No credit card required to get started.</p>
+      <a href="/signup">Create your free page</a> | <a href="/admin">See a live example</a>
     `,
   },
   "/pricing": {
     title: "Pricing - Share The Link",
-    description: "Simple, transparent pricing. Start free and upgrade as you grow. No hidden fees, cancel anytime. Free, Pro ($7/mo), Business ($23/mo), and Enterprise plans.",
+    description: "Start with a free bio page. Compare the Free, Creator Pro and Business plans and check the current price before subscribing.",
     content: `
-      <h1>Choose your plan</h1>
-      <p>Start free and upgrade as you grow. No hidden fees, cancel anytime.</p>
-
-      <h2>Free Plan - Free forever</h2>
-      <ul>
-        <li>Unlimited links</li>
-        <li>Social icons</li>
-        <li>Basic themes</li>
-        <li>Basic click tracking</li>
-        <li>Email support</li>
-        <li>SSL certificate</li>
-      </ul>
-
-      <h2>Pro Plan - $7/month</h2>
-      <ul>
-        <li>Everything in Free, plus:</li>
-        <li>Video embeds</li>
-        <li>Custom colors and fonts</li>
-        <li>Custom backgrounds</li>
-        <li>Remove branding</li>
-        <li>Device breakdown analytics</li>
-        <li>Geographic data</li>
-        <li>Conversion tracking</li>
-        <li>Priority support</li>
-        <li>Tip jar and donations</li>
-      </ul>
-
-      <h2>Business Plan - $23/month</h2>
-      <ul>
-        <li>Everything in Pro, plus:</li>
-        <li>Product showcases</li>
-        <li>Link scheduling</li>
-        <li>Custom CSS</li>
-        <li>Export data (CSV)</li>
-        <li>API access</li>
-        <li>Custom domain</li>
-        <li>Digital product sales</li>
-        <li>0% transaction fees</li>
-        <li>Unlimited team members</li>
-      </ul>
-
-      <h2>Enterprise Plan - Custom pricing</h2>
-      <ul>
-        <li>Everything in Business, plus:</li>
-        <li>White-label solution</li>
-        <li>SSO/SAML</li>
-        <li>Custom contracts</li>
-        <li>SLA guarantee</li>
-        <li>Dedicated account manager</li>
-      </ul>
-
-      <p>Secure payments powered by Stripe. Cancel anytime.</p>
-      <a href="/signup">Start for Free</a> | <a href="/contact">Contact Sales</a>
+      <h1>Start with a free bio page</h1>
+      <p>Publish a page for your links without a credit card. Creator Pro and Business are optional paid upgrades. Check the current price and billing interval at checkout.</p>
+      <p>Preview features are not part of the launch offer. Do not choose a paid plan based on previews alone.</p>
+      <a href="/signup">Create your free page</a>
     `,
   },
   "/features": {
     title: "Features - Share The Link",
-    description: "Powerful features for modern creators. Analytics, custom themes, live streaming, AI page builder, media hub, auto-share, and more. Everything you need to grow.",
+    description: "Make a public bio page for your best links, upcoming sessions, and social profiles. Start free and share one URL.",
     content: `
-      <h1>Powerful features for modern creators</h1>
-      <p>From analytics to customization, we've built everything you need to grow your audience and monetize your content.</p>
-
-      <h2>One Link, Everything</h2>
-      <p>Share all your products, content, and social profiles in one beautiful, customizable page that represents your brand.</p>
-
-      <h2>Built for Entrepreneurs</h2>
-      <p>Sell products directly through your profile with zero transaction fees. Integrate with your favorite e-commerce tools.</p>
-
-      <h2>No Ads, Ever</h2>
-      <p>Your profile stays clean and professional. We never show ads to your visitors.</p>
-
-      <h2>Lightning Fast</h2>
-      <p>Optimized for speed. Your visitors get instant access to your content with sub-second page loads worldwide.</p>
-
-      <h2>Advanced Analytics</h2>
-      <p>Track clicks, views, and conversions with detailed insights. Understand your audience with real-time analytics.</p>
-
-      <h2>Custom Themes</h2>
-      <p>Make your profile uniquely yours with custom colors, fonts, backgrounds, and button styles.</p>
-
-      <h2>Live Streaming</h2>
-      <p>Go live directly from your dashboard. Stream to your audience with real-time chat, tips, and viewer analytics built in.</p>
-
-      <h2>Media Hub</h2>
-      <p>All your stream recordings in one place. Your audience can browse, search, and watch your content anytime.</p>
-
-      <h2>AI Page Builder</h2>
-      <p>Describe your business and let AI design your profile page in seconds. Choose from generated themes and layouts.</p>
-
-      <h2>My Shop</h2>
-      <p>List your products and services directly on your profile. Your audience can discover and purchase without leaving your page.</p>
-
-      <h2>Auto-Share Links</h2>
-      <p>Schedule your links to be shared on X, Facebook, LinkedIn, and WhatsApp automatically at the perfect time.</p>
-
-      <h2>Secure and Private</h2>
-      <p>Enterprise-grade security protects your data. SSL encryption, regular backups, and GDPR compliance included.</p>
-
-      <a href="/signup">Start for Free</a> | <a href="/pricing">View Pricing</a>
+      <h1>Build your free bio page</h1>
+      <p>Put your content, booking links, and social profiles in one place. Customize the design and share the same URL on your profiles or in a newsletter.</p>
+      <p>Native storefront checkout, automated social replies, and shared workspace access are not part of the launch offer.</p>
+      <a href="/signup">Create your free page</a> | <a href="/admin">See a live example</a>
     `,
   },
   "/templates": {
@@ -176,7 +69,7 @@ const PRERENDERED_PAGES: Record<string, { title: string; description: string; co
     description: "Create your free Share The Link account. Build a beautiful link-in-bio page in seconds. No credit card required.",
     content: `
       <h1>Create your free account</h1>
-      <p>Join thousands of creators and entrepreneurs on Share The Link. Build your link-in-bio page in seconds. No credit card required.</p>
+      <p>Create a public page for the links you already use. No credit card required.</p>
     `,
   },
   "/login": {
@@ -242,7 +135,7 @@ export default function middleware(request: Request) {
     "offers": {
       "@type": "Offer",
       "price": "0",
-      "priceCurrency": "USD",
+      "priceCurrency": "GBP",
       "description": "Free forever plan"
     }
   }
@@ -281,7 +174,8 @@ export default function middleware(request: Request) {
     status: 200,
     headers: {
       "Content-Type": "text/html; charset=utf-8",
-      "Cache-Control": "public, max-age=3600, s-maxage=86400",
+      "Cache-Control": "no-store",
+      "Vary": "User-Agent",
       "X-Robots-Tag": "index, follow",
     },
   });

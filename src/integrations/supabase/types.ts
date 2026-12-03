@@ -14,6 +14,29 @@ export type Database = {
   }
   public: {
     Tables: {
+      creator_team_members: {
+        Row: {
+          id: string
+          owner_id: string
+          member_email: string
+          role: "admin" | "editor" | "viewer"
+          member_id: string | null
+          status: "pending" | "accepted" | "declined"
+          invited_at: string
+          accepted_at: string | null
+          last_email_attempt_at: string | null
+          email_queued_at: string | null
+        }
+        Insert: {
+          owner_id: string
+          member_email: string
+          role?: "admin" | "editor" | "viewer"
+        }
+        Update: {
+          role?: "admin" | "editor" | "viewer"
+        }
+        Relationships: []
+      }
       ai_generations: {
         Row: {
           applied: boolean | null
@@ -979,6 +1002,9 @@ export type Database = {
           tipper_email: string | null
           message: string | null
           stripe_payment_id: string | null
+          stripe_session_id: string | null
+          stripe_connected_account_id: string | null
+          is_test: boolean
           status: string
           created_at: string
         }
@@ -991,6 +1017,9 @@ export type Database = {
           tipper_email?: string | null
           message?: string | null
           stripe_payment_id?: string | null
+          stripe_session_id?: string | null
+          stripe_connected_account_id?: string | null
+          is_test?: boolean
           status?: string
           created_at?: string
         }
@@ -1003,6 +1032,9 @@ export type Database = {
           tipper_email?: string | null
           message?: string | null
           stripe_payment_id?: string | null
+          stripe_session_id?: string | null
+          stripe_connected_account_id?: string | null
+          is_test?: boolean
           status?: string
           created_at?: string
         }
@@ -1249,6 +1281,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      accept_creator_team_invite: {
+        Args: { p_invite_id: string }
+        Returns: string
+      }
       get_public_links: {
         Args: { lookup_username: string }
         Returns: {

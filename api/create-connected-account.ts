@@ -3,6 +3,7 @@ import Stripe from "stripe";
 import { handleCors } from "./_lib/cors.js";
 import { verifyAuth, unauthorized } from "./_lib/auth.js";
 import { isRateLimited, getClientIp, tooManyRequests } from "./_lib/rate-limit.js";
+import { profileTip } from "./_lib/tip-jar.js";
 import { sanitize, isOneOf, badRequest } from "./_lib/validate.js";
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -10,12 +11,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
 
   if (isRateLimited(getClientIp(req), 10)) return tooManyRequests(res);
+  const { action } = req.body || {};
+
+  if (action === "profile-tip-checkout" || action === "profile-tip-status") {
+    return profileTip(req, res);
+  }
 
   const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
   if (!stripeSecretKey) return res.status(500).json({ error: "STRIPE_SECRET_KEY is not configured" });
 
   const stripe = new Stripe(stripeSecretKey);
-  const { action } = req.body || {};
 
   // --- ACTION: form-checkout (PUBLIC — no auth required) ---
   // Creates a Stripe Checkout session for form payments.

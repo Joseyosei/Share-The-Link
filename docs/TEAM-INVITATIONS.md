@@ -1,0 +1,11 @@
+# Creator team invitations: staging acceptance
+
+The creator dashboard uses `public.creator_team_members`. It is separate from the platform's public staff directory, which historically also used the name `team_members`. The migration copies existing creator invitations when the legacy collaboration columns exist. It does not copy staff directory records. Confirm staging's existing migration history first; don't replay older scripts on a live database to fix the name collision.
+
+1. Confirm the branch preview and both Supabase client/server variables point to an isolated staging project. Apply `20261203130000_creator_team_invitations.sql` there and confirm PostgREST can see the new table and functions.
+2. Use two staging accounts with verified email addresses. Open **Dashboard → Team**, invite the second address, then copy the link. With mail unconfigured, the entry should be **Pending / Email not confirmed**, not a false success.
+3. Try the link in a signed-out window. Sign in with the wrong test account first; it should not work. Reopen it as the intended teammate, explicitly accept, and confirm the owner sees **Accepted** after refreshing. Retry acceptance once with the same account, and check that an unrelated account cannot read or modify the owner’s team.
+4. If exercising email with an authorized test inbox, configure staging's `RESEND_API_KEY` and `TEAM_INVITE_SENDER_EMAIL` (or `SENDER_EMAIL`) on a [verified sending domain](https://resend.com/docs/dashboard/domains/introduction). If the Vercel preview URL is protected, use a reachable staging URL via `TEAM_INVITE_APP_URL`. **Email queued** means the provider accepted the email, not that the inbox received it. Check the test inbox separately; the link should stay on staging. A failed request retains the invite for copy/retry; waits of at least one minute apply to email retries.
+5. Remove a pending invite and check that its link is no longer accepted. Pending invitations also expire after 30 days; remove an expired entry before creating a new one for the same address.
+
+Accepting an invite records membership only. The Admin, Editor, and Viewer labels do not grant dashboard, billing, profile, or content access. Shared workspace authorization is a separate rollout.

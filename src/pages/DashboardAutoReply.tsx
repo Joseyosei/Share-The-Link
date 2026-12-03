@@ -1,561 +1,344 @@
 import { useState, useEffect, useCallback } from "react";
-import { MessageSquare, Plus, Trash2, Edit2, ToggleLeft, ToggleRight, Save, ArrowLeft, Search, Zap } from "lucide-react";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { MessageSquare, Plus, Trash2, Edit2, Save, ArrowLeft, Search, FlaskConical } from "lucide-react";
 import { InstagramIcon } from "@/components/icons/InstagramIcon";
 import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import { TikTokIcon } from "@/components/icons/TikTokIcon";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Sidebar } from "@/components/dashboard/Sidebar";
 import { MobileSidebar } from "@/components/dashboard/MobileSidebar";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
+import {
+  AUTO_REPLY_LIMITS, previewAutoReply, validateAutoReplyDraft,
+  type AutoReplyDraft, type AutoReplyMatch, type AutoReplyPlatform, type AutoReplyRule,
+} from "@/lib/auto-reply";
 import { Link } from "react-router-dom";
 
-interface AutoReplyRule {
-  id: string;
-  platform: "instagram" | "whatsapp" | "tiktok";
-  trigger_keyword: string;
-  reply_message: string;
-  include_link: boolean;
-  link_url: string | null;
-  is_active: boolean;
-  match_type: "exact" | "contains" | "starts_with";
-  created_at: string;
-}
+type DraftRow = AutoReplyRule & { user_id: string; is_active: boolean };
+type DraftInsert = AutoReplyDraft & { user_id: string; is_active: false };
+type DraftDatabase = {
+  public: {
+    Tables: {
+      auto_reply_rules: { Row: DraftRow; Insert: DraftInsert; Update: Partial<DraftInsert>; Relationships: [] };
+    };
+    Views: Record<string, never>;
+    Functions: Record<string, never>;
+  };
+};
+const db = supabase as unknown as SupabaseClient<DraftDatabase>;
+const draftFields = "id,platform,trigger_keyword,reply_message,include_link,link_url,match_type,created_at";
 
-const PLATFORMS = [
-  { key: "instagram" as const, label: "Instagram", icon: InstagramIcon, color: "bg-gradient-to-br from-purple-600 to-pink-500", textColor: "text-purple-600", bgLight: "bg-purple-50 dark:bg-purple-950/20" },
-  { key: "whatsapp" as const, label: "WhatsApp", icon: WhatsAppIcon, color: "bg-green-500", textColor: "text-green-600", bgLight: "bg-green-50 dark:bg-green-950/20" },
-  { key: "tiktok" as const, label: "TikTok", icon: TikTokIcon, color: "bg-gray-900", textColor: "text-gray-900 dark:text-gray-100", bgLight: "bg-gray-50 dark:bg-gray-900/20" },
+const PLATFORMS = {
+  instagram: { label: "Instagram", icon: InstagramIcon, color: "bg-gradient-to-br from-purple-600 to-pink-500" },
+  whatsapp: { label: "WhatsApp", icon: WhatsAppIcon, color: "bg-green-600" },
+  tiktok: { label: "TikTok", icon: TikTokIcon, color: "bg-gray-900" },
+};
+const MATCHES: Record<AutoReplyMatch, string> = { contains: "Contains", exact: "Exact match", starts_with: "Starts with" };
+const EMPTY_DRAFT: AutoReplyDraft = {
+  platform: "instagram", trigger_keyword: "", reply_message: "", include_link: false, link_url: null, match_type: "contains",
+};
+const examples: AutoReplyDraft[] = [
+  { ...EMPTY_DRAFT, trigger_keyword: "link", reply_message: "Thanks for asking! Here's the link." },
+  { ...EMPTY_DRAFT, platform: "whatsapp", trigger_keyword: "price", reply_message: "Thanks for getting in touch! Here are our current prices." },
+  { ...EMPTY_DRAFT, platform: "tiktok", trigger_keyword: "tutorial", reply_message: "Here's the full tutorial. Hope it helps!" },
 ];
 
-const MATCH_TYPES = [
-  { value: "contains", label: "Contains" },
-  { value: "exact", label: "Exact Match" },
-  { value: "starts_with", label: "Starts With" },
-];
-
-// In-memory storage fallback
-let inMemoryRules: AutoReplyRule[] = [];
-
-const DashboardAutoReply = () => {
+function Drafts({ userId }: { userId: string }) {
   const { toast } = useToast();
   const [rules, setRules] = useState<AutoReplyRule[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [dbAvailable, setDbAvailable] = useState(true);
-  const [showModal, setShowModal] = useState(false);
-  const [editingRule, setEditingRule] = useState<AutoReplyRule | null>(null);
-  const [activePlatform, setActivePlatform] = useState<"all" | "instagram" | "whatsapp" | "tiktok">("all");
-  const [searchQuery, setSearchQuery] = useState("");
-
-  // Form state
-  const [formPlatform, setFormPlatform] = useState<"instagram" | "whatsapp" | "tiktok">("instagram");
-  const [formKeyword, setFormKeyword] = useState("");
-  const [formReply, setFormReply] = useState("");
-  const [formIncludeLink, setFormIncludeLink] = useState(false);
-  const [formLinkUrl, setFormLinkUrl] = useState("");
-  const [formMatchType, setFormMatchType] = useState<"exact" | "contains" | "starts_with">("contains");
-  const [formActive, setFormActive] = useState(true);
-
-  const fetchRules = useCallback(async () => {
-    setLoading(true);
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-
-      const { data, error } = await supabase
-        .from("auto_reply_rules" as any)
-        .select("*")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false });
-
-      if (error) {
-        setDbAvailable(false);
-        setRules(inMemoryRules);
-        return;
-      }
-
-      setDbAvailable(true);
-      setRules((data as AutoReplyRule[]) || []);
-    } catch {
-      setDbAvailable(false);
-      setRules(inMemoryRules);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const [loadState, setLoadState] = useState<"loading" | "ready" | "schema" | "error">("loading");
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const [platform, setPlatform] = useState<"all" | AutoReplyPlatform>("all");
+  const [search, setSearch] = useState("");
+  const [editor, setEditor] = useState<{ id: string | null; draft: AutoReplyDraft } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [deleteRule, setDeleteRule] = useState<AutoReplyRule | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [test, setTest] = useState("");
+  const [testRan, setTestRan] = useState(false);
 
   useEffect(() => {
-    fetchRules();
-  }, [fetchRules]);
-
-  const resetForm = () => {
-    setFormPlatform("instagram");
-    setFormKeyword("");
-    setFormReply("");
-    setFormIncludeLink(false);
-    setFormLinkUrl("");
-    setFormMatchType("contains");
-    setFormActive(true);
-    setEditingRule(null);
-  };
-
-  const openCreateModal = () => {
-    resetForm();
-    setShowModal(true);
-  };
-
-  const openEditModal = (rule: AutoReplyRule) => {
-    setEditingRule(rule);
-    setFormPlatform(rule.platform);
-    setFormKeyword(rule.trigger_keyword);
-    setFormReply(rule.reply_message);
-    setFormIncludeLink(rule.include_link);
-    setFormLinkUrl(rule.link_url || "");
-    setFormMatchType(rule.match_type);
-    setFormActive(rule.is_active);
-    setShowModal(true);
-  };
-
-  const handleSave = async () => {
-    if (!formKeyword.trim() || !formReply.trim()) {
-      toast({ title: "Missing fields", description: "Keyword and reply message are required.", variant: "destructive" });
-      return;
-    }
-
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error("Not authenticated");
-
-      const ruleData = {
-        user_id: user.id,
-        platform: formPlatform,
-        trigger_keyword: formKeyword.trim().toLowerCase(),
-        reply_message: formReply.trim(),
-        include_link: formIncludeLink,
-        link_url: formIncludeLink ? formLinkUrl.trim() || null : null,
-        is_active: formActive,
-        match_type: formMatchType,
-      };
-
-      if (editingRule) {
-        if (dbAvailable) {
-          await supabase
-            .from("auto_reply_rules" as any)
-            .update(ruleData as any)
-            .eq("id", editingRule.id);
-        } else {
-          const idx = inMemoryRules.findIndex(r => r.id === editingRule.id);
-          if (idx >= 0) inMemoryRules[idx] = { ...inMemoryRules[idx], ...ruleData };
+    const abort = new AbortController();
+    async function load() {
+      setLoadState("loading");
+      setRules([]);
+      try {
+        const { data, error } = await db.from("auto_reply_rules").select(draftFields)
+          .eq("user_id", userId).order("created_at", { ascending: false }).abortSignal(abort.signal);
+        if (abort.signal.aborted) return;
+        if (error || !data) {
+          setLoadState(["PGRST205", "42P01"].includes(error?.code || "") ? "schema" : "error");
+          return;
         }
-        toast({ title: "Rule updated", description: "Auto-reply rule has been updated." });
-      } else {
-        if (dbAvailable) {
-          const { error } = await supabase
-            .from("auto_reply_rules" as any)
-            .insert(ruleData as any);
-          if (error) {
-            inMemoryRules.push({ ...ruleData, id: crypto.randomUUID(), created_at: new Date().toISOString() } as AutoReplyRule);
-          }
-        } else {
-          inMemoryRules.push({ ...ruleData, id: crypto.randomUUID(), created_at: new Date().toISOString() } as AutoReplyRule);
-        }
-        toast({ title: "Rule created", description: "Auto-reply rule has been created." });
+        setRules(data);
+        setLoadState("ready");
+      } catch {
+        if (!abort.signal.aborted) setLoadState("error");
       }
-
-      setShowModal(false);
-      resetForm();
-      fetchRules();
-    } catch (err) {
-      toast({ title: "Error", description: err instanceof Error ? err.message : "Failed to save rule.", variant: "destructive" });
     }
-  };
+    void load();
+    return () => abort.abort();
+  }, [loadAttempt, userId]);
 
-  const handleToggle = async (id: string, currentState: boolean) => {
+  const openEditor = useCallback((rule?: AutoReplyRule, draft = EMPTY_DRAFT) => {
+    setEditor({ id: rule?.id ?? null, draft: rule ?? draft });
+    setProblem(null);
+    setTest("");
+    setTestRan(false);
+  }, []);
+
+  function change<K extends keyof AutoReplyDraft>(field: K, value: AutoReplyDraft[K]) {
+    setEditor(previous => previous ? { ...previous, draft: { ...previous.draft, [field]: value } } : null);
+    setProblem(null);
+    setTestRan(false);
+  }
+
+  async function save() {
+    if (!editor || busy || loadState !== "ready") return;
+    const result = validateAutoReplyDraft(editor.draft);
+    if ("error" in result) { setProblem(result.error); return; }
+    setBusy(true);
+    setProblem(null);
     try {
-      if (dbAvailable) {
-        await supabase
-          .from("auto_reply_rules" as any)
-          .update({ is_active: !currentState } as any)
-          .eq("id", id);
-      } else {
-        const idx = inMemoryRules.findIndex(r => r.id === id);
-        if (idx >= 0) inMemoryRules[idx] = { ...inMemoryRules[idx], is_active: !currentState };
-      }
-      fetchRules();
+      const query = db.from("auto_reply_rules");
+      const values: DraftInsert = { ...result.draft, user_id: userId, is_active: false };
+      const { data, error } = await (editor.id
+        ? query.update(values).eq("id", editor.id).eq("user_id", userId)
+        : query.insert(values))
+        .select(draftFields).single();
+      if (error || !data) throw new Error();
+      setRules(previous => editor.id
+        ? previous.map(rule => rule.id === editor.id ? data : rule)
+        : [data, ...previous]);
+      toast({ title: "Draft saved", description: "No reply was sent." });
+      setEditor(null);
     } catch {
-      toast({ title: "Error", description: "Failed to toggle rule.", variant: "destructive" });
+      setProblem("Could not save this draft. Your changes are still here. Try again.");
+    } finally {
+      setBusy(false);
     }
-  };
+  }
 
-  const handleDelete = async (id: string) => {
+  async function remove() {
+    if (!deleteRule || busy || loadState !== "ready") return;
+    setBusy(true);
+    setProblem(null);
     try {
-      if (dbAvailable) {
-        await supabase
-          .from("auto_reply_rules" as any)
-          .delete()
-          .eq("id", id);
-      } else {
-        inMemoryRules = inMemoryRules.filter(r => r.id !== id);
-      }
-      fetchRules();
-      toast({ title: "Deleted", description: "Auto-reply rule removed." });
+      const { data, error } = await db.from("auto_reply_rules").delete()
+        .eq("id", deleteRule.id).eq("user_id", userId).select("id").single();
+      if (error || !data) throw new Error();
+      setRules(previous => previous.filter(rule => rule.id !== data.id));
+      setDeleteRule(null);
+      toast({ title: "Draft deleted" });
     } catch {
-      toast({ title: "Error", description: "Failed to delete rule.", variant: "destructive" });
+      setProblem("Could not delete this draft. Try again.");
+    } finally {
+      setBusy(false);
     }
-  };
+  }
 
-  const filteredRules = rules.filter(r => {
-    const matchesPlatform = activePlatform === "all" || r.platform === activePlatform;
-    const matchesSearch = !searchQuery || r.trigger_keyword.includes(searchQuery.toLowerCase()) || r.reply_message.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesPlatform && matchesSearch;
-  });
-
-  const getPlatformData = (key: string) => PLATFORMS.find(p => p.key === key);
-  const activeCount = rules.filter(r => r.is_active).length;
+  const match = testRan && editor ? previewAutoReply(editor.draft, test) : null;
+  const query = search.trim().toLowerCase();
+  const visible = rules.filter(rule => (platform === "all" || rule.platform === platform)
+    && (!query || rule.trigger_keyword.toLowerCase().includes(query) || rule.reply_message.toLowerCase().includes(query)));
 
   return (
     <div className="min-h-screen bg-muted liquid-glass-muted">
       <Sidebar />
       <MobileSidebar />
+      <main className="lg:ml-64 px-3 sm:px-6 lg:px-8 pb-8 pt-20 lg:pt-8">
+        <div className="max-w-5xl mx-auto">
+          <header className="flex flex-wrap items-center gap-3 mb-6">
+            <Button variant="ghost" size="icon" asChild>
+              <Link to="/dashboard" aria-label="Back to dashboard"><ArrowLeft className="w-5 h-5" /></Link>
+            </Button>
+            <div className="grow">
+              <h1 className="text-2xl sm:text-3xl font-bold">Auto-Reply</h1>
+              <p className="text-sm text-muted-foreground">Draft and test keyword replies</p>
+            </div>
+            <Button disabled={loadState !== "ready"} onClick={() => openEditor()}>
+              <Plus className="w-4 h-4 mr-2" /> New draft
+            </Button>
+          </header>
 
-      <main className="lg:ml-64 px-3 sm:px-6 lg:px-8 pb-8 pt-20 lg:pt-8 overflow-x-hidden">
-        <div className="max-w-5xl mx-auto w-full">
-          {/* Header */}
-          <div className="flex flex-col sm:flex-row sm:items-center gap-4 mb-8">
-            <div className="flex items-center gap-3 min-w-0 flex-1">
-              <Button variant="ghost" size="icon" asChild className="flex-shrink-0">
-                <Link to="/dashboard">
-                  <ArrowLeft className="w-5 h-5" />
-                </Link>
-              </Button>
-              <div className="min-w-0">
-                <h1 className="text-2xl sm:text-3xl font-bold text-foreground flex items-center gap-2">
-                  <MessageSquare className="w-6 h-6 sm:w-7 sm:h-7 text-primary" />
-                  Auto-Reply
-                </h1>
-                <p className="text-muted-foreground text-sm sm:text-base">
-                  Automatically reply to comments & messages with your links
+          <Card className="mb-6">
+            <CardContent className="p-4 space-y-3">
+              <div>
+                <h2 className="font-semibold flex items-center gap-2"><FlaskConical className="w-4 h-4" /> Live replies unavailable</h2>
+                <p className="text-sm text-muted-foreground mt-1">
+                  You can save drafts and test sample text here. Share The Link does not receive comments or messages from these platforms or send replies to them.
+                  Connecting an account to import posts does not enable auto-replies.
                 </p>
               </div>
-            </div>
-            <Button onClick={openCreateModal} className="gradient-button text-primary-foreground hover:opacity-90 flex-shrink-0 self-start sm:self-auto">
-              <Plus className="w-4 h-4 mr-2" />
-              New Rule
-            </Button>
-          </div>
-
-          {/* How It Works */}
-          <Card className="mb-6 border-primary/20 bg-primary/5">
-            <CardContent className="py-4 px-4 sm:px-6">
-              <div className="flex items-start gap-3">
-                <Zap className="w-5 h-5 text-primary shrink-0 mt-0.5" />
-                <div>
-                  <h3 className="font-semibold text-sm mb-1">How Auto-Reply Works</h3>
-                  <p className="text-xs text-muted-foreground leading-relaxed">
-                    When someone comments a keyword on your post or sends you a DM with a trigger word,
-                    Share The Link automatically sends them a reply with your custom message and link.
-                    Perfect for "comment LINK to get the recipe" style engagement.
-                  </p>
-                </div>
+              <div className="flex flex-wrap gap-2">
+                {Object.entries(PLATFORMS).map(([key, item]) => <Badge key={key} variant="outline">{item.label}: draft only</Badge>)}
               </div>
             </CardContent>
           </Card>
 
-          {/* Stats */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
-            <Card>
-              <CardContent className="p-3 sm:p-4 text-center">
-                <p className="text-2xl font-bold">{rules.length}</p>
-                <p className="text-xs text-muted-foreground">Total Rules</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="p-3 sm:p-4 text-center">
-                <p className="text-2xl font-bold text-green-600">{activeCount}</p>
-                <p className="text-xs text-muted-foreground">Active</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="p-3 sm:p-4 text-center">
-                <p className="text-2xl font-bold text-purple-600">{rules.filter(r => r.platform === "instagram").length}</p>
-                <p className="text-xs text-muted-foreground">Instagram</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="p-3 sm:p-4 text-center">
-                <p className="text-2xl font-bold text-green-500">{rules.filter(r => r.platform === "whatsapp").length}</p>
-                <p className="text-xs text-muted-foreground">WhatsApp</p>
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Filters */}
-          <div className="flex flex-col sm:flex-row gap-3 mb-6">
-            <div className="flex gap-1.5 overflow-x-auto">
-              {[{ key: "all", label: "All" }, ...PLATFORMS.map(p => ({ key: p.key, label: p.label }))].map(tab => (
-                <button
-                  key={tab.key}
-                  onClick={() => setActivePlatform(tab.key as any)}
-                  className={`px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors flex-shrink-0 ${
-                    activePlatform === tab.key
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-card text-muted-foreground hover:bg-muted"
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
+          {loadState === "loading" && <p role="status">Loading drafts…</p>}
+          {(loadState === "schema" || loadState === "error") && (
+            <div role="alert" className="rounded-lg border p-4 space-y-3">
+              <p>{loadState === "schema" ? "Account draft storage is not set up yet." : "Could not load your drafts."}</p>
+              <Button variant="outline" onClick={() => setLoadAttempt(value => value + 1)}>Try again</Button>
             </div>
-            <div className="relative flex-1">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-                placeholder="Search keywords..."
-                className="pl-9"
-              />
-            </div>
-          </div>
-
-          {/* Rules List */}
-          {loading ? (
-            <div className="space-y-3">
-              {[1, 2, 3].map(i => (
-                <div key={i} className="h-24 bg-card rounded-xl animate-pulse" />
-              ))}
-            </div>
-          ) : filteredRules.length > 0 ? (
-            <div className="space-y-3">
-              {filteredRules.map(rule => {
-                const platform = getPlatformData(rule.platform);
-                const Icon = platform?.icon || MessageSquare;
-                return (
-                  <Card key={rule.id} className={`transition-all ${!rule.is_active ? "opacity-60" : ""}`}>
-                    <CardContent className="p-3 sm:p-4">
-                      <div className="flex items-start gap-3">
-                        <div className={`w-10 h-10 rounded-xl ${platform?.color || "bg-muted"} text-white flex items-center justify-center shrink-0`}>
-                          <Icon className="w-5 h-5" />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap mb-1">
-                            <Badge variant="outline" className="text-xs">
-                              {rule.match_type === "contains" ? "Contains" : rule.match_type === "exact" ? "Exact" : "Starts with"}
-                            </Badge>
-                            <code className="text-sm font-mono font-semibold text-primary bg-primary/10 px-2 py-0.5 rounded">
-                              {rule.trigger_keyword}
-                            </code>
-                          </div>
-                          <p className="text-sm text-foreground line-clamp-2 mb-1">{rule.reply_message}</p>
-                          {rule.include_link && rule.link_url && (
-                            <p className="text-xs text-muted-foreground truncate">
-                              Includes: {rule.link_url}
-                            </p>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <Switch
-                            checked={rule.is_active}
-                            onCheckedChange={() => handleToggle(rule.id, rule.is_active)}
-                          />
-                          <button onClick={() => openEditModal(rule)} className="p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">
-                            <Edit2 className="w-4 h-4" />
-                          </button>
-                          <button onClick={() => handleDelete(rule.id)} className="p-2 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors">
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                );
-              })}
-            </div>
-          ) : (
-            <Card className="border-dashed">
-              <CardContent className="py-16 text-center">
-                <MessageSquare className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-                <h3 className="font-semibold text-lg mb-2">No auto-reply rules yet</h3>
-                <p className="text-muted-foreground mb-6 max-w-md mx-auto">
-                  Create your first auto-reply rule to automatically respond to comments and DMs with your links.
-                </p>
-                <Button onClick={openCreateModal} className="gradient-button text-primary-foreground">
-                  <Plus className="w-4 h-4 mr-2" />
-                  Create First Rule
-                </Button>
-              </CardContent>
-            </Card>
           )}
-
-          {/* Example Templates */}
-          {rules.length === 0 && (
-            <div className="mt-8">
-              <h3 className="text-sm font-semibold text-muted-foreground mb-3">Popular Templates</h3>
-              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {[
-                  { keyword: "link", reply: "Here's the link you requested! Check it out:", platform: "instagram" as const },
-                  { keyword: "recipe", reply: "Hey! Here's the full recipe with all the details:", platform: "instagram" as const },
-                  { keyword: "price", reply: "Thanks for asking! Here are our current prices:", platform: "whatsapp" as const },
-                  { keyword: "info", reply: "Hi! Here's all the info you need:", platform: "whatsapp" as const },
-                  { keyword: "collab", reply: "Thanks for reaching out! Here's our collaboration page:", platform: "tiktok" as const },
-                  { keyword: "tutorial", reply: "Here's the full tutorial! Hope it helps:", platform: "tiktok" as const },
-                ].map((template, i) => {
-                  const platform = getPlatformData(template.platform);
-                  const Icon = platform?.icon || MessageSquare;
+          {loadState === "ready" && (
+            <>
+              <div className="flex flex-wrap gap-3 mb-5 items-center">
+                {(["all", "instagram", "whatsapp", "tiktok"] as const).map(key => (
+                  <Button key={key} size="sm" variant={platform === key ? "default" : "outline"}
+                    aria-pressed={platform === key} onClick={() => setPlatform(key)}>
+                    {key === "all" ? "All" : PLATFORMS[key].label}
+                  </Button>
+                ))}
+                <div className="relative grow min-w-32">
+                  <Search className="absolute left-3 top-3 w-4 h-4" />
+                  <Input aria-label="Search drafts" placeholder="Search drafts…" value={search}
+                    onChange={e => setSearch(e.target.value)} className="pl-9" />
+                </div>
+              </div>
+              {visible.length === 0 && <p className="text-sm text-muted-foreground py-4">
+                {rules.length ? "No drafts match these filters." : "No drafts saved yet."}
+              </p>}
+              <div className="space-y-3">
+                {visible.map(rule => {
+                  const info = PLATFORMS[rule.platform];
+                  const Icon = info?.icon ?? MessageSquare;
                   return (
-                    <button
-                      key={i}
-                      onClick={() => {
-                        setFormPlatform(template.platform);
-                        setFormKeyword(template.keyword);
-                        setFormReply(template.reply);
-                        setFormMatchType("contains");
-                        setFormActive(true);
-                        setFormIncludeLink(true);
-                        setEditingRule(null);
-                        setShowModal(true);
-                      }}
-                      className="text-left p-3 rounded-xl border border-border bg-card hover:bg-accent transition-colors"
-                    >
-                      <div className="flex items-center gap-2 mb-2">
-                        <div className={`w-6 h-6 rounded-full ${platform?.color} text-white flex items-center justify-center`}>
-                          <Icon className="w-3 h-3" />
+                    <Card key={rule.id}>
+                      <CardContent className="p-4 flex flex-wrap items-start gap-3">
+                        <div className={`flex h-9 w-9 items-center justify-center rounded-lg text-white ${info?.color ?? "bg-gray-500"}`}>
+                          <Icon className="w-4 h-4" />
                         </div>
-                        <code className="text-xs font-mono text-primary bg-primary/10 px-1.5 py-0.5 rounded">{template.keyword}</code>
-                      </div>
-                      <p className="text-xs text-muted-foreground line-clamp-2">{template.reply}</p>
-                    </button>
+                        <div className="flex-1 min-w-0 space-y-1">
+                          <div className="flex flex-wrap gap-2 items-center text-xs">
+                            <Badge variant="secondary">Draft</Badge> {info?.label} · {MATCHES[rule.match_type]}
+                          </div>
+                          <p className="font-semibold break-words">{rule.trigger_keyword}</p>
+                          <p className="text-sm break-words whitespace-pre-wrap">{rule.reply_message}</p>
+                          {rule.include_link && rule.link_url && <p className="text-sm break-all text-muted-foreground">{rule.link_url}</p>}
+                        </div>
+                        <Button variant="ghost" size="icon" aria-label={`Edit ${rule.trigger_keyword}`} onClick={() => openEditor(rule)}>
+                          <Edit2 className="h-4 w-4" />
+                        </Button>
+                        <Button variant="ghost" size="icon" aria-label={`Delete ${rule.trigger_keyword}`}
+                          onClick={() => { setProblem(null); setDeleteRule(rule); }}>
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </CardContent>
+                    </Card>
                   );
                 })}
               </div>
-            </div>
+              {rules.length === 0 && (
+                <div className="mt-5">
+                  <h2 className="text-sm font-semibold mb-3">Start with a template</h2>
+                  <div className="flex flex-wrap gap-2">
+                    {examples.map(draft => <Button key={draft.platform} variant="outline" onClick={() => openEditor(undefined, draft)}>
+                      {PLATFORMS[draft.platform].label}: {draft.trigger_keyword}
+                    </Button>)}
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </div>
       </main>
 
-      {/* Create/Edit Modal */}
-      <Dialog open={showModal} onOpenChange={setShowModal}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <MessageSquare className="w-5 h-5 text-primary" />
-              {editingRule ? "Edit Rule" : "New Auto-Reply Rule"}
-            </DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            {/* Platform */}
-            <div>
-              <label className="text-sm font-medium">Platform</label>
-              <div className="flex gap-2 mt-2">
-                {PLATFORMS.map(p => {
-                  const Icon = p.icon;
-                  return (
-                    <button
-                      key={p.key}
-                      onClick={() => setFormPlatform(p.key)}
-                      className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium transition-all ${
-                        formPlatform === p.key
-                          ? `${p.color} text-white`
-                          : "bg-muted text-muted-foreground hover:bg-muted/80"
-                      }`}
-                    >
-                      <Icon className="w-4 h-4" />
-                      {p.label}
-                    </button>
-                  );
-                })}
+      <Dialog open={Boolean(editor)} onOpenChange={open => { if (!open && !busy) setEditor(null); }}>
+        {editor && (
+          <DialogContent className="sm:max-w-lg max-h-[90dvh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>{editor.id ? "Edit draft" : "New auto-reply draft"}</DialogTitle>
+              <DialogDescription>Drafts are saved to your account. No social messages will be sent.</DialogDescription>
+            </DialogHeader>
+            <form onSubmit={e => { e.preventDefault(); void save(); }} className="space-y-4">
+              <fieldset disabled={busy} className="space-y-4">
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="text-sm font-medium">Platform
+                    <select value={editor.draft.platform} onChange={e => change("platform", e.target.value as AutoReplyPlatform)}
+                      className="mt-1 w-full h-10 rounded-md border border-input bg-background px-2">
+                      {Object.entries(PLATFORMS).map(([key, info]) => <option key={key} value={key}>{info.label}</option>)}
+                    </select>
+                  </label>
+                  <label className="text-sm font-medium">Match type
+                    <select value={editor.draft.match_type} onChange={e => change("match_type", e.target.value as AutoReplyMatch)}
+                      className="mt-1 w-full h-10 rounded-md border border-input bg-background px-2">
+                      {Object.entries(MATCHES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                    </select>
+                  </label>
+                </div>
+                <label className="block text-sm font-medium">Trigger keyword
+                  <Input value={editor.draft.trigger_keyword} maxLength={AUTO_REPLY_LIMITS.keyword}
+                    onChange={e => change("trigger_keyword", e.target.value)} className="mt-1" />
+                </label>
+                <label className="block text-sm font-medium">Reply message
+                  <Textarea value={editor.draft.reply_message} maxLength={AUTO_REPLY_LIMITS.message}
+                    onChange={e => change("reply_message", e.target.value)} className="mt-1" rows={3} />
+                </label>
+                <div className="flex items-center justify-between text-sm font-medium">
+                  <label htmlFor="auto-reply-link-toggle">Include a link</label>
+                  <Switch id="auto-reply-link-toggle" checked={editor.draft.include_link}
+                    onCheckedChange={checked => change("include_link", checked)} />
+                </div>
+                {editor.draft.include_link && (
+                  <label className="block text-sm font-medium">Link URL
+                    <Input value={editor.draft.link_url ?? ""} placeholder="https://example.com" maxLength={AUTO_REPLY_LIMITS.url}
+                      onChange={e => change("link_url", e.target.value)} className="mt-1" />
+                  </label>
+                )}
+                <div className="rounded-lg border p-3 space-y-2">
+                  <label className="block text-sm font-medium">Sample comment or message
+                    <Input value={test} maxLength={AUTO_REPLY_LIMITS.example}
+                      onChange={e => { setTest(e.target.value); setTestRan(false); }} className="mt-1" />
+                  </label>
+                  <Button type="button" size="sm" variant="secondary" disabled={!test.trim()} onClick={() => {
+                    const result = validateAutoReplyDraft(editor.draft);
+                    setProblem("error" in result ? result.error : null);
+                    setTestRan(!("error" in result));
+                  }}>Test preview</Button>
+                  {testRan && <p role="status" className="text-sm break-words whitespace-pre-wrap">{match ? `Would reply:\n${match}` : "The sample does not match."}</p>}
+                </div>
+              </fieldset>
+              {problem && <p className="text-destructive text-sm" role="alert">{problem}</p>}
+              <div className="flex justify-end gap-2">
+                <Button type="button" disabled={busy} variant="outline" onClick={() => setEditor(null)}>Cancel</Button>
+                <Button type="submit" disabled={busy}><Save className="w-4 h-4 mr-2" />{busy ? "Saving…" : "Save draft"}</Button>
               </div>
-            </div>
+            </form>
+          </DialogContent>
+        )}
+      </Dialog>
 
-            {/* Trigger Keyword */}
-            <div>
-              <label className="text-sm font-medium">Trigger Keyword</label>
-              <Input
-                value={formKeyword}
-                onChange={e => setFormKeyword(e.target.value)}
-                placeholder='e.g., "link", "recipe", "price"'
-                className="mt-1"
-              />
-              <p className="text-xs text-muted-foreground mt-1">
-                When someone comments or messages this word, they'll get an auto-reply.
-              </p>
+      <Dialog open={Boolean(deleteRule)} onOpenChange={open => { if (!open && !busy) setDeleteRule(null); }}>
+        {deleteRule && (
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Delete draft?</DialogTitle>
+              <DialogDescription>The draft for “{deleteRule.trigger_keyword}” will be removed from your account.</DialogDescription>
+            </DialogHeader>
+            {problem && <p className="text-destructive text-sm" role="alert">{problem}</p>}
+            <div className="flex justify-end gap-2">
+              <Button disabled={busy} variant="outline" onClick={() => setDeleteRule(null)}>Cancel</Button>
+              <Button disabled={busy} variant="destructive" onClick={remove}>{busy ? "Deleting…" : "Delete draft"}</Button>
             </div>
-
-            {/* Match Type */}
-            <div>
-              <label className="text-sm font-medium">Match Type</label>
-              <div className="flex gap-2 mt-2">
-                {MATCH_TYPES.map(mt => (
-                  <button
-                    key={mt.value}
-                    onClick={() => setFormMatchType(mt.value as any)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
-                      formMatchType === mt.value
-                        ? "bg-primary text-primary-foreground"
-                        : "bg-muted text-muted-foreground"
-                    }`}
-                  >
-                    {mt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Reply Message */}
-            <div>
-              <label className="text-sm font-medium">Reply Message</label>
-              <Textarea
-                value={formReply}
-                onChange={e => setFormReply(e.target.value)}
-                placeholder="Hey! Here's the link you asked for..."
-                className="mt-1"
-                rows={3}
-              />
-            </div>
-
-            {/* Include Link */}
-            <div className="flex items-center justify-between">
-              <div>
-                <label className="text-sm font-medium">Include a Link</label>
-                <p className="text-xs text-muted-foreground">Attach a URL to the reply</p>
-              </div>
-              <Switch checked={formIncludeLink} onCheckedChange={setFormIncludeLink} />
-            </div>
-
-            {formIncludeLink && (
-              <Input
-                value={formLinkUrl}
-                onChange={e => setFormLinkUrl(e.target.value)}
-                placeholder="https://sharethelink.app/yourname"
-              />
-            )}
-
-            {/* Active Toggle */}
-            <div className="flex items-center justify-between">
-              <label className="text-sm font-medium">Active</label>
-              <Switch checked={formActive} onCheckedChange={setFormActive} />
-            </div>
-
-            {/* Actions */}
-            <div className="flex gap-3 pt-2">
-              <Button variant="outline" onClick={() => { setShowModal(false); resetForm(); }} className="flex-1">
-                Cancel
-              </Button>
-              <Button onClick={handleSave} className="flex-1 gradient-button text-white">
-                <Save className="w-4 h-4 mr-2" />
-                {editingRule ? "Update Rule" : "Create Rule"}
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
+          </DialogContent>
+        )}
       </Dialog>
     </div>
   );
-};
+}
 
-export default DashboardAutoReply;
+export default function DashboardAutoReply() {
+  const { user } = useAuth();
+  return user ? <Drafts key={user.id} userId={user.id} /> : null;
+}
