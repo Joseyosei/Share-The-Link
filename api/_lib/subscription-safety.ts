@@ -33,8 +33,24 @@ export function validCheckoutReturn(session:Stripe.Checkout.Session,userId:strin
  return session.mode==="subscription"&&session.metadata?.supabase_user_id===userId&&session.livemode===(mode==="live");
 }
 export async function checkoutReadiness(retrieve:(id:string)=>Promise<Stripe.Price>,env:Env=process.env){
- if(billingMode(env)!=="live"||!env.STRIPE_WEBHOOK_SECRET)return {ready:false,plans:{pro:false,business:false}};
+ if(billingMode(env)!=="live"||!env.STRIPE_WEBHOOK_SECRET){
+  if(env===process.env)console.warn("stl_billing_readiness",{
+   liveOptIn:env.STL_LIVE_SUBSCRIPTIONS==="true",
+   target:env.VERCEL_ENV==="production"?"production":env.VERCEL_ENV?"other":"unset",
+   stripeKeyMode:/^(sk|rk)_live_/.test(env.STRIPE_SECRET_KEY||"")?"live":/^(sk|rk)_test_/.test(env.STRIPE_SECRET_KEY||"")?"test":env.STRIPE_SECRET_KEY?"unrecognized":"unset",
+   webhookConfigured:Boolean(env.STRIPE_WEBHOOK_SECRET),
+  });
+  return {ready:false,plans:{pro:false,business:false}};
+ }
  const plans={pro:false,business:false};
- await Promise.all((["pro","business"] as const).map(async t=>{try{plans[t]=verifiedMonthlyPrice(await retrieve(getPlanById(t)!.stripePriceIds.monthly),t);}catch{}}));
+ await Promise.all((["pro","business"] as const).map(async t=>{
+  try{
+   plans[t]=verifiedMonthlyPrice(await retrieve(getPlanById(t)!.stripePriceIds.monthly),t);
+   if(!plans[t]&&env===process.env)console.warn("stl_billing_catalog_mismatch",{tier:t});
+  }catch(error){
+   const status=(error as {statusCode?:unknown}|null)?.statusCode;
+   if(env===process.env)console.warn("stl_billing_catalog_unavailable",{tier:t,status:typeof status==="number"?status:null});
+  }
+ }));
  return {ready:plans.pro&&plans.business,plans};
 }
