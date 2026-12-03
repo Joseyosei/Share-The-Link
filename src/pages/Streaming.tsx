@@ -11,6 +11,11 @@ import { useStreaming, Stream } from "@/hooks/useStreaming";
 import { useUserProfile } from "@/hooks/useUserProfile";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
+import { ScheduleWorkshop, WorkshopCard } from "@/components/streaming/WorkshopStudio";
+import { listMyWorkshops, type OwnerWorkshop } from "@/lib/workshop-api";
+import { workshopPath } from "@/lib/workshops";
+
+const workshopsEnabled = import.meta.env.VITE_STL_WORKSHOPS === "true";
 
 interface StreamRecording {
   id: string;
@@ -27,6 +32,9 @@ const Streaming = () => {
   const { profile } = useUserProfile();
   const { toast } = useToast();
   const { streams, fetchMyStreams, loading, currentStream, setCurrentStream, createStream } = useStreaming();
+  const [showWorkshop,setShowWorkshop] = useState(false);
+  const [workshops,setWorkshops] = useState<OwnerWorkshop[]>([]);
+  const [workshopLoadError,setWorkshopLoadError] = useState(false);
   const [showGoLiveModal, setShowGoLiveModal] = useState(false);
   const [isStreamActive, setIsStreamActive] = useState(false);
   const [recordings, setRecordings] = useState<StreamRecording[]>([]);
@@ -36,7 +44,13 @@ const Streaming = () => {
   useEffect(() => {
     fetchMyStreams();
     fetchRecordings();
+    if (workshopsEnabled) void refreshWorkshops();
   }, [fetchMyStreams]);
+
+  async function refreshWorkshops() {
+    try { setWorkshops(await listMyWorkshops()); setWorkshopLoadError(false); }
+    catch { setWorkshopLoadError(true); }
+  }
 
   const fetchRecordings = async () => {
     const { data: { user } } = await supabase.auth.getUser();
@@ -117,6 +131,8 @@ const Streaming = () => {
   const scheduledStreams = streams.filter(s => s.status === "offline" && s.scheduled_at);
 
   const username = profile?.username || "streamer";
+  const activePath = currentStream && workshops.some(w => w.stream_id === currentStream.id)
+    ? workshopPath(currentStream.id) : `/live/${username}`;
 
   return (
     <div className="min-h-screen bg-muted liquid-glass-muted">
@@ -126,7 +142,7 @@ const Streaming = () => {
       <main className="lg:ml-64 px-4 sm:px-6 lg:px-8 pb-8 pt-20 lg:pt-8">
         <div className="max-w-6xl mx-auto">
           {/* Header */}
-          <div className="flex items-center justify-between mb-8">
+          <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
             <div>
               <h1 className="text-2xl sm:text-3xl font-bold text-foreground mb-1 flex items-center gap-2">
                 <Radio className="w-8 h-8 text-destructive" />
@@ -136,13 +152,12 @@ const Streaming = () => {
                 Stream directly to your audience and earn tips
               </p>
             </div>
-            <Button
-              onClick={() => setShowGoLiveModal(true)}
-              className="bg-destructive hover:bg-destructive/90"
-            >
-              <Radio className="w-4 h-4 mr-2" />
-              Go Live
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              {workshopsEnabled && <Button variant="outline" onClick={()=>setShowWorkshop(true)}><Calendar className="mr-2 h-4 w-4"/> Schedule workshop</Button>}
+              <Button disabled={isStreamActive || liveStreams.length>0} onClick={() => setShowGoLiveModal(true)} className="bg-destructive hover:bg-destructive/90">
+                <Radio className="w-4 h-4 mr-2" /> Go Live
+              </Button>
+            </div>
           </div>
 
           {/* Active Stream */}
@@ -150,18 +165,18 @@ const Streaming = () => {
             <div className="mb-8 space-y-4">
               <div className="flex items-center justify-between flex-wrap gap-3">
                 <div className="flex items-center gap-2">
-                  <Badge className="bg-destructive animate-pulse">LIVE</Badge>
+                  <Badge variant="secondary">Broadcast studio</Badge>
                   <h2 className="text-xl font-bold">{currentStream.title}</h2>
                 </div>
                 <div className="flex items-center gap-2 bg-card border rounded-lg px-3 py-2">
                   <span className="text-sm text-muted-foreground truncate max-w-[200px]">
-                    {window.location.origin}/live/{username}
+                    {window.location.origin}{activePath}
                   </span>
                   <Button
                     variant="ghost"
                     size="sm"
                     onClick={() => {
-                      navigator.clipboard.writeText(`${window.location.origin}/live/${username}`);
+                      navigator.clipboard.writeText(window.location.origin + activePath);
                     }}
                   >
                     <Copy className="w-3.5 h-3.5" />
@@ -169,7 +184,7 @@ const Streaming = () => {
                   <Button
                     variant="ghost"
                     size="sm"
-                    onClick={() => window.open(`/live/${username}`, "_blank")}
+                    onClick={() => window.open(activePath, "_blank", "noopener,noreferrer")}
                   >
                     <ExternalLink className="w-3.5 h-3.5" />
                   </Button>
@@ -182,9 +197,11 @@ const Streaming = () => {
                     isOwner={true}
                     streamId={currentStream.id}
                     roomName={currentStream.room_name || undefined}
+                    onCloseStudio={workshopsEnabled ? ()=>{setIsStreamActive(false);setCurrentStream(null);} : undefined}
                     onEnd={() => {
                       setIsStreamActive(false);
                       fetchMyStreams();
+                      if (workshopsEnabled) void refreshWorkshops();
                       // Refresh recordings after stream ends (delay for upload)
                       setTimeout(fetchRecordings, 5000);
                     }}
@@ -255,6 +272,20 @@ const Streaming = () => {
               </CardContent>
             </Card>
           </div>
+
+          {workshopsEnabled && <section className="mb-8 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div><h2 className="text-lg font-bold">Your workshops</h2><p className="text-sm text-muted-foreground">Counts estimate browser sessions, not unique people. Playback and clicks require analytics consent.</p></div>
+              {workshops.length>0 && <Button type="button" size="sm" variant="ghost" onClick={()=>void refreshWorkshops()}>Refresh counts</Button>}
+            </div>
+            {workshopLoadError && <p role="status" className="text-sm text-muted-foreground">Workshop data is unavailable. <button className="underline" onClick={()=>void refreshWorkshops()}>Retry</button></p>}
+            {workshops.map(w => {
+              const item = streams.find(stream=>stream.id===w.stream_id);
+              return item ? <WorkshopCard key={item.id} stream={item} workshop={w} canOpen={!isStreamActive && liveStreams.length===0}
+                onOpen={()=>{setCurrentStream(item);setIsStreamActive(true);window.scrollTo({top:0,behavior:"smooth"});}} onChanged={()=>void refreshWorkshops()}/> : null;
+            })}
+            {!workshops.length&&!workshopLoadError && <p className="rounded-lg border border-dashed bg-card p-4 text-sm text-muted-foreground">Schedule a workshop to share its link before you go live.</p>}
+          </section>}
 
           {/* Streams List */}
           <div className="space-y-6">
@@ -364,6 +395,9 @@ const Streaming = () => {
         </div>
       </main>
 
+      {workshopsEnabled && <ScheduleWorkshop open={showWorkshop} onClose={()=>setShowWorkshop(false)} onCreated={()=>{
+        void fetchMyStreams();void refreshWorkshops();
+      }}/>}
       <GoLiveModal
         isOpen={showGoLiveModal}
         onClose={() => setShowGoLiveModal(false)}

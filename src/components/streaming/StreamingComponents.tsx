@@ -129,6 +129,7 @@ export const GoLiveModal = ({ isOpen, onClose, onStreamCreated, createStreamFn, 
 interface StreamPlayerProps {
   roomUrl?: string;
   ownerToken?: string;
+  onCloseStudio?: () => void;
   isOwner: boolean;
   streamId: string;
   roomName?: string;
@@ -136,7 +137,7 @@ interface StreamPlayerProps {
   onViewerCountChange?: (count: number) => void;
 }
 
-export const StreamPlayer = ({ isOwner, streamId, roomName, onEnd, onViewerCountChange }: StreamPlayerProps) => {
+export const StreamPlayer = ({ isOwner, streamId, roomName, onEnd, onViewerCountChange, onCloseStudio }: StreamPlayerProps) => {
   const { goLive, endStream, isLive } = useStreaming();
   const { toast } = useToast();
   const broadcaster = useBroadcaster(roomName || `stream-${streamId}`);
@@ -358,6 +359,10 @@ export const StreamPlayer = ({ isOwner, streamId, roomName, onEnd, onViewerCount
         </div>
       )}
 
+      {onCloseStudio && !isLive && !loading && saveProgress === null && !failedBlob && (
+        <Button className="absolute right-3 top-3 z-10" size="sm" variant="secondary" onClick={onCloseStudio}>Close studio</Button>
+      )}
+
       {/* Video preview */}
       <div className="w-full aspect-video bg-black flex items-center justify-center">
         {broadcaster.localStream ? (
@@ -493,9 +498,10 @@ interface ViewerPlayerProps {
   roomName: string;
   streamTitle?: string;
   onEnded?: () => void;
+  onPlaying?: () => void;
 }
 
-export const ViewerPlayer = ({ roomName, streamTitle, onEnded }: ViewerPlayerProps) => {
+export const ViewerPlayer = ({ roomName, streamTitle, onEnded, onPlaying }: ViewerPlayerProps) => {
   const viewer = useViewer(roomName);
   const videoRef = useRef<HTMLVideoElement>(null);
   const [hasConnected, setHasConnected] = useState(false);
@@ -556,6 +562,7 @@ export const ViewerPlayer = ({ roomName, streamTitle, onEnded }: ViewerPlayerPro
           <>
             <video
               ref={videoRef}
+              onPlaying={onPlaying}
               autoPlay
               playsInline
               muted={isMuted}

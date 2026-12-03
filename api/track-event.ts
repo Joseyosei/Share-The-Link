@@ -2,7 +2,9 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { createClient } from "@supabase/supabase-js";
 import { handleCors } from "./_lib/cors.js";
 import { isRateLimited, getClientIp, tooManyRequests } from "./_lib/rate-limit.js";
-import { sanitize, isOneOf, badRequest } from "./_lib/validate.js";
+import { isOneOf, badRequest } from "./_lib/validate.js";
+
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const supabaseAdmin = createClient(
   process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "",
@@ -41,6 +43,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (isRateLimited(getClientIp(req), 60)) return tooManyRequests(res);
 
   try {
+    if (req.query?.action === "workshop") {
+      res.setHeader("Cache-Control", "no-store");
+      const { streamId, visitorId, kind } = req.body || {};
+      if (typeof streamId !== "string" || typeof visitorId !== "string" || !uuid.test(streamId) ||
+          !uuid.test(visitorId) || !isOneOf(kind, ["rsvp", "live_play", "replay_play", "action_click"])) {
+        return badRequest(res, "Invalid workshop activity");
+      }
+      const { data, error } = await supabaseAdmin.rpc("record_workshop_signal", { p_id: streamId, p_visitor: visitorId, p_kind: kind });
+      if (error) return res.status(503).json({ error: "Workshop activity temporarily unavailable" });
+      return data === true ? res.status(200).json({ success: true }) : res.status(409).json({ error: "Workshop activity unavailable" });
+    }
+
     const { event_type, user_id, link_id, visitor_id, referrer } = req.body;
 
     if (!event_type || !user_id) {

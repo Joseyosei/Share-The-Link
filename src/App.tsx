@@ -35,6 +35,7 @@ import ConnectDashboard from "./pages/ConnectDashboard";
 import StorefrontPage from "./pages/StorefrontPage";
 import { DigitalStore,DigitalOrder } from "./pages/DigitalStore";
 import LiveStreamPage from "./pages/LiveStreamPage";
+import WorkshopPage from "./pages/WorkshopPage";
 import MediaPage from "./pages/MediaPage";
 import SubscriptionSuccess from "./pages/SubscriptionSuccess";
 import HelpPage from "./pages/HelpPage";
@@ -104,6 +105,7 @@ const App = () => (
           
           {/* Public live stream viewer page */}
           <Route path="/live/:username" element={<LiveStreamPage />} />
+          <Route path="/workshop/:workshopId" element={<WorkshopPage />} />
           
           {/* Public form submission page */}
           <Route path="/form/:formId" element={<PublicForm />} />
