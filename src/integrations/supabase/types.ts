@@ -14,12 +14,6 @@ export type Database = {
   }
   public: {
     Tables: {
-      ai_connector_profiles: {
-        Row: { user_id: string }
-        Insert: { user_id: string }
-        Update: never
-        Relationships: []
-      }
       ai_generations: {
         Row: {
           applied: boolean | null

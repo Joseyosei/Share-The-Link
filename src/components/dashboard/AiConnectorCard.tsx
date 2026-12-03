@@ -1,9 +1,24 @@
 import { useEffect, useState } from "react";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { Bot } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+
+// Keep the preview-only table isolated until the shared generated types are
+// regenerated against a schema containing the migration.
+type ConnectorDb = { public: {
+  Tables: { ai_connector_profiles: {
+    Row: { user_id: string }
+    Insert: { user_id: string }
+    Update: never
+    Relationships: []
+  } }
+  Views: Record<never, never>
+  Functions: Record<never, never>
+} };
+const connectorDb = supabase as unknown as SupabaseClient<ConnectorDb>;
 
 export function AiConnectorCard() {
   const { toast } = useToast();
@@ -17,7 +32,7 @@ export function AiConnectorCard() {
     async function load() {
       const { data: { user }, error: authError } = await supabase.auth.getUser();
       if (authError || !user) throw new Error();
-      const { data, error } = await supabase.from("ai_connector_profiles")
+      const { data, error } = await connectorDb.from("ai_connector_profiles")
         .select("user_id").eq("user_id", user.id).maybeSingle();
       if (error) throw error;
       if (active) setAccount({ id: user.id, shared: Boolean(data) });
@@ -30,7 +45,7 @@ export function AiConnectorCard() {
     if (!account || pending) return;
     setPending(true);
     try {
-      const table = supabase.from("ai_connector_profiles");
+      const table = connectorDb.from("ai_connector_profiles");
       const { error } = await (account.shared
         ? table.delete().eq("user_id", account.id)
         : table.insert({ user_id: account.id }));
