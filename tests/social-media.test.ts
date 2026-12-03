@@ -29,3 +29,37 @@ describe("social media and runtime recovery",()=>{
  expect(read("src/components/website/WebsiteRenderer.tsx")).toContain("SocialMediaGallery links={source.links}");
  });
 });
+
+describe("public profile gallery",()=>{
+ it("canonicalizes X posts and supports Vimeo and Spotify without arbitrary embeds",()=>{
+  const tweet = parseSocialMedia("https://twitter.com/creator/status/1234567890123456789?s=20");
+  expect(tweet).toMatchObject({platform:"X",url:"https://x.com/i/web/status/1234567890123456789",embed:"/embeds/x-post.html?id=1234567890123456789"});
+  expect(parseSocialMedia(tweet?.url)?.key).toBe(tweet?.key);
+  expect(parseSocialMedia("https://vimeo.com/76979871")?.embed).toBe("https://player.vimeo.com/video/76979871");
+  expect(parseSocialMedia("https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT")?.embed).toContain("/embed/track/");
+  for(const url of ["https://x.com/creator", "https://x.com/foo/status/123/other", "https://x.com.example.test/a/status/123", "https://vimeo.com/76979871/unlisted-secret", "https://open.spotify.com/invalid/4cOdK2wGLETKBW3PvgPWqT"]) expect(parseSocialMedia(url)).toBeNull();
+ });
+ it("includes an optional HTTPS cover and skips expired or malformed scheduling",()=>{
+  const current=Date.parse("2026-12-03T12:00:00Z");
+  const media=collectSocialMedia([
+   {url:"https://youtu.be/dQw4w9WgXcQ",thumbnail_url:"https://example.test/cover.png"},
+   {url:"https://www.instagram.com/p/ABC123xyz/",schedule_end:"2026-12-02"},
+   {url:"https://www.tiktok.com/@creator/video/1234567890123456789",schedule_start:"malformed"},
+   {url:"https://vimeo.com/76979871",thumbnail_url:"http://example.test/cover.png"},
+  ],current);
+  expect(media.map(i=>i.platform)).toEqual(["YouTube","Vimeo"]);
+  expect(media[0].cover).toBe("https://example.test/cover.png");
+  expect(media[1].cover).toBeUndefined();
+ });
+ it("scopes X scripts and framing to the isolated widget route",()=>{
+  const c=JSON.parse(read("vercel.json"));
+  const main=c.headers[0].headers.find((h:{key:string})=>h.key==="Content-Security-Policy").value;
+  expect(main).not.toContain("platform.twitter.com");
+  expect(main).toContain("https://player.vimeo.com");
+  expect(c.headers[0].headers).toContainEqual({key:"X-Frame-Options",value:"DENY"});
+  expect(c.headers[1].source).toBe("/embeds/x-post.html");
+  expect(c.headers[1].headers[1].value).toContain("frame-ancestors 'self'; sandbox allow-scripts");
+  expect(c.headers[1].headers[1].value).not.toContain("allow-same-origin");
+  expect(new RegExp(`^${c.rewrites.at(-1).source}$`).test("/embeds/x-post.html")).toBe(false);
+ });
+});

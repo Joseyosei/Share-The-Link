@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-jCrViutre7X3ZhMoCMzZpphvG1f0584aaqMffp8TqGY=' https://platform.twitter.com; style-src 'unsafe-inline'; frame-src https://platform.twitter.com https://syndication.twitter.com; connect-src https://platform.twitter.com https://syndication.twitter.com https://cdn.syndication.twimg.com; img-src data: https://*.twimg.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Embedded X post</title>
+</head>
+<body>
+  <p id="status" role="status">Loading X post…</p>
+  <div id="post"></div>
+  <script>
+(() => {
+  const id = new URLSearchParams(location.search).get("id");
+  const status = document.querySelector("#status");
+  const post = document.querySelector("#post");
+  const unavailable = () => { status.textContent = "This post cannot be displayed here. Use Open on X to view the original."; };
+  if (!/^[1-9]\d{0,19}$/.test(id || "")) { unavailable(); return; }
+  const timer = setTimeout(unavailable, 10000);
+  const widget = document.createElement("script");
+  widget.src = "https://platform.twitter.com/widgets.js";
+  widget.onerror = () => { clearTimeout(timer); unavailable(); };
+  widget.onload = () => {
+    if (!window.twttr?.ready) { clearTimeout(timer); unavailable(); return; }
+    window.twttr.ready(api => {
+      api.widgets.createTweet(id, post, { dnt: true, align: "center" }).then(element => {
+        clearTimeout(timer);
+        if (element) status.hidden = true;
+        else unavailable();
+      }).catch(() => { clearTimeout(timer); unavailable(); });
+    });
+  };
+  document.head.append(widget);
+})();
+</script>
+</body>
+</html>

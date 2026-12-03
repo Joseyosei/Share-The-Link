@@ -1,3 +1,4 @@
+import { collectSocialMedia } from "@/lib/social-media";
 import { SocialMediaGallery } from "@/components/profile/SocialMediaGallery";
 import { useParams, Link } from "react-router-dom";
 import { User, Share2, ExternalLink, Loader2, Github, Globe, Linkedin, Music, ChevronLeft, ChevronRight, QrCode, Calendar, Video, ArrowRight, Sun, Moon, ChevronDown, ShoppingBag, Image as ImageIcon, Eye, MapPin, ClipboardList } from "lucide-react";
@@ -313,13 +314,14 @@ interface LinkData {
   countdown_label?: string | null;
 }
 
-const Profile = () => {
-  const { username } = useParams<{ username: string }>();
+const ProfilePage = ({ username }: { username?: string }) => {
   const { toast } = useToast();
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [links, setLinks] = useState<LinkData[]>([]);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const [profileUnavailable, setProfileUnavailable] = useState(false);
+  const [linksUnavailable, setLinksUnavailable] = useState(false);
   const [themeId, setThemeId] = useState<string>("air");
   const [customAppearance, setCustomAppearance] = useState<{
     wallpaperType?: string;
@@ -366,24 +368,26 @@ const Profile = () => {
         return;
       }
 
+      let coreLoaded = false;
       try {
         // Fetch all profile page data in one RPC call (bypasses RLS for public access)
         const { data: pageData, error: pageError } = await supabase
           .rpc('get_profile_page_data', { lookup_username: username });
 
         // Fallback to original RPC if new one doesn't exist yet
-        if (pageError && pageError.message?.includes('get_profile_page_data')) {
+        if (pageError && ["PGRST202", "42883"].includes(pageError.code)) {
           const { data: profileData, error: profileError } = await supabase
             .rpc('get_public_profile', { lookup_username: username });
           if (profileError || !profileData || profileData.length === 0) {
-            setNotFound(true);
+            if (profileError) setProfileUnavailable(true);
+            else setNotFound(true);
             setLoading(false);
             return;
           }
           setProfile(profileData[0] as ProfileData);
         } else if (pageError) {
           console.error('Profile fetch error:', pageError);
-          setNotFound(true);
+          setProfileUnavailable(true);
           setLoading(false);
           return;
         } else if (!pageData || pageData.length === 0) {
@@ -445,9 +449,14 @@ const Profile = () => {
 
         if (linksError) {
           console.error('Links fetch error:', linksError);
+          setLinksUnavailable(true);
         } else {
           setLinks((linksData || []) as LinkData[]);
         }
+
+        // Optional widgets and analytics never block rendering the public profile.
+        coreLoaded = true;
+        setLoading(false);
 
         // Fetch booking services via RPC (bypasses RLS)
         const { data: bookingSvcs } = await supabase
@@ -529,7 +538,7 @@ const Profile = () => {
         }
       } catch (err) {
         console.error('Unexpected error:', err);
-        setNotFound(true);
+        setProfileUnavailable(current => current || !coreLoaded);
       } finally {
         setLoading(false);
       }
@@ -548,6 +557,8 @@ const Profile = () => {
       return true;
     });
   }, [links]);
+
+  const hasManualGallery = useMemo(() => collectSocialMedia(visibleLinks).length > 0, [visibleLinks]);
 
   // Featured links for carousel (marked as featured or in featured_link_ids)
   const featuredLinks = useMemo(() => {
@@ -732,6 +743,14 @@ const Profile = () => {
         <Loader2 className="w-8 h-8 text-primary-foreground animate-spin" />
       </div>
     );
+  }
+
+  if (profileUnavailable) {
+    return <main className="grid min-h-screen place-items-center px-4 text-center">
+      <div><h1 className="text-2xl font-bold">This profile couldn’t load</h1>
+      <p className="mt-2">Please try again in a moment.</p>
+      <button type="button" onClick={() => window.location.reload()} className="mt-4 rounded-lg bg-primary px-4 py-2 text-primary-foreground">Try again</button></div>
+    </main>;
   }
 
   if (notFound) {
@@ -930,6 +949,10 @@ const Profile = () => {
             </div>
           )}
           
+          {hasManualGallery && <a href="#featured-content" className={`mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl border border-current/20 px-4 py-2 text-sm font-semibold ${currentTheme.textColor}`}>
+            <Video aria-hidden className="size-4" /> Browse featured content
+          </a>}
+
           {/* Featured Content Carousel */}
           {featuredLinks.length > 0 && (
             <div className="w-full max-w-xs mt-4 animate-[fadeInUp_0.5s_ease-out_0.5s_both]">
@@ -1373,7 +1396,12 @@ const Profile = () => {
         </div>
       </div>
 
-      <div className={`w-full max-w-3xl mt-5 ${currentTheme.textColor}`}><SocialMediaGallery key={username} username={username} links={visibleLinks} heading="Featured content"/></div>
+      {linksUnavailable && <p role="status" className={`mt-4 text-sm ${currentTheme.textColor}`}>
+        Links couldn’t load. <button type="button" className="underline" onClick={() => window.location.reload()}>Try again</button>
+      </p>}
+      <div id="featured-content" className={`mt-5 w-full max-w-3xl scroll-mt-16 ${currentTheme.textColor}`}>
+        <SocialMediaGallery username={username} links={visibleLinks} heading="Featured content"/>
+      </div>
       {/* VideoAsk-style intro video bubble */}
       {introVideoUrl && (
         <ProfileVideoAsk
@@ -1409,4 +1437,7 @@ const Profile = () => {
   );
 };
 
-export default Profile;
+export default function Profile() {
+  const { username } = useParams<{ username: string }>();
+  return <ProfilePage key={username} username={username} />;
+}

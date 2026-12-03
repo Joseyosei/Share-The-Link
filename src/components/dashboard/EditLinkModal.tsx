@@ -1,11 +1,12 @@
 import { useState, useEffect } from "react";
 import { X, Calendar, Clock, FolderOpen, Timer } from "lucide-react";
+import { publicHttpsUrl } from "@/lib/social-media";
 import { Button } from "@/components/ui/button";
 
 interface EditLinkModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSave: (id: string, updates: { title: string; url: string; type: string; schedule_start?: string | null; schedule_end?: string | null; link_group?: string | null; countdown_end?: string | null; countdown_label?: string | null }) => void;
+  onSave: (id: string, updates: { title: string; url: string; type: string; schedule_start?: string | null; schedule_end?: string | null; link_group?: string | null; thumbnail_url?: string | null; countdown_end?: string | null; countdown_label?: string | null }) => void;
   link: {
     id: string;
     title: string;
@@ -14,6 +15,7 @@ interface EditLinkModalProps {
     schedule_start?: string | null;
     schedule_end?: string | null;
     link_group?: string | null;
+    thumbnail_url?: string | null;
     countdown_end?: string | null;
     countdown_label?: string | null;
   } | null;
@@ -27,6 +29,13 @@ const linkTypes = [
   { value: "social", label: "Social Profile" },
 ];
 
+function localDateTime(value?: string | null) {
+  if (!value) return "";
+  const time = new Date(value);
+  if (!Number.isFinite(time.getTime())) return "";
+  return new Date(time.getTime() - time.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
+
 export const EditLinkModal = ({ isOpen, onClose, onSave, link, existingGroups = [] }: EditLinkModalProps) => {
   const [formData, setFormData] = useState({
     title: "",
@@ -35,6 +44,7 @@ export const EditLinkModal = ({ isOpen, onClose, onSave, link, existingGroups = 
     schedule_start: "",
     schedule_end: "",
     link_group: "",
+    thumbnail_url: "",
     countdown_end: "",
     countdown_label: "",
   });
@@ -49,10 +59,11 @@ export const EditLinkModal = ({ isOpen, onClose, onSave, link, existingGroups = 
         title: link.title,
         url: link.url,
         type: link.type,
-        schedule_start: link.schedule_start ? new Date(link.schedule_start).toISOString().slice(0, 16) : "",
-        schedule_end: link.schedule_end ? new Date(link.schedule_end).toISOString().slice(0, 16) : "",
+        schedule_start: localDateTime(link.schedule_start),
+        schedule_end: localDateTime(link.schedule_end),
         link_group: link.link_group || "",
-        countdown_end: link.countdown_end ? new Date(link.countdown_end).toISOString().slice(0, 16) : "",
+        thumbnail_url: link.thumbnail_url || "",
+        countdown_end: localDateTime(link.countdown_end),
         countdown_label: link.countdown_label || "",
       });
       setShowSchedule(!!(link.schedule_start || link.schedule_end));
@@ -83,6 +94,12 @@ export const EditLinkModal = ({ isOpen, onClose, onSave, link, existingGroups = 
       }
     }
 
+    const coverChanged = formData.thumbnail_url !== (link.thumbnail_url || "");
+    const cover = publicHttpsUrl(formData.thumbnail_url);
+    if (coverChanged && formData.thumbnail_url.trim() && !cover) {
+      newErrors.thumbnail_url = "Use a public HTTPS image URL.";
+    }
+
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
       return;
@@ -95,6 +112,7 @@ export const EditLinkModal = ({ isOpen, onClose, onSave, link, existingGroups = 
       schedule_start: showSchedule && formData.schedule_start ? new Date(formData.schedule_start).toISOString() : null,
       schedule_end: showSchedule && formData.schedule_end ? new Date(formData.schedule_end).toISOString() : null,
       link_group: showGroup && formData.link_group ? formData.link_group : null,
+      ...(coverChanged ? { thumbnail_url: cover?.href ?? null } : {}),
       countdown_end: showCountdown && formData.countdown_end ? new Date(formData.countdown_end).toISOString() : null,
       countdown_label: showCountdown && formData.countdown_label ? formData.countdown_label : null,
     });
@@ -130,6 +148,13 @@ export const EditLinkModal = ({ isOpen, onClose, onSave, link, existingGroups = 
         <h2 className="text-2xl font-bold text-foreground mb-6">Edit Link</h2>
 
         <form onSubmit={handleSubmit} className="space-y-5">
+          {link.thumbnail_url !== undefined && <div>
+            <label htmlFor="edit-link-cover" className="mb-1 block text-sm font-medium">Cover image URL (optional)</label>
+            <input id="edit-link-cover" name="thumbnail_url" value={formData.thumbnail_url} onChange={handleChange}
+              maxLength={2048} autoComplete="off" className="w-full rounded-xl border bg-background px-3 py-2" placeholder="https://…" />
+            {errors.thumbnail_url && <p role="alert" className="text-sm text-destructive">{errors.thumbnail_url}</p>}
+          </div>}
+
           {/* Title */}
           <div>
             <label className="block text-sm font-medium text-foreground mb-2">

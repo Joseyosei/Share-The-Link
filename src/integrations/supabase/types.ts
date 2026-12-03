@@ -479,6 +479,10 @@ export type Database = {
           is_featured: boolean | null
           countdown_end: string | null
           countdown_label: string | null
+          schedule_start: string | null
+          schedule_end: string | null
+          link_group: string | null
+          thumbnail_url: string | null
         }
         Insert: {
           clicks?: number | null
@@ -498,6 +502,10 @@ export type Database = {
           is_featured?: boolean | null
           countdown_end?: string | null
           countdown_label?: string | null
+          schedule_start?: string | null
+          schedule_end?: string | null
+          link_group?: string | null
+          thumbnail_url?: string | null
         }
         Update: {
           clicks?: number | null
@@ -517,6 +525,10 @@ export type Database = {
           is_featured?: boolean | null
           countdown_end?: string | null
           countdown_label?: string | null
+          schedule_start?: string | null
+          schedule_end?: string | null
+          link_group?: string | null
+          thumbnail_url?: string | null
         }
         Relationships: []
       }

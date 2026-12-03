@@ -1,3 +1,5 @@
+import { AddSocialPost } from "@/components/dashboard/AddSocialPost";
+import type { LinkUpdate } from "@/hooks/useLinks";
 import { SocialContentManager } from "@/components/dashboard/SocialContentManager";
 import { useState } from "react";
 import { Link2, Plus, ArrowLeft } from "lucide-react";
@@ -30,6 +32,12 @@ const DashboardLinks = () => {
     title: string;
     url: string;
     type: string;
+    schedule_start?: string | null;
+    schedule_end?: string | null;
+    link_group?: string | null;
+    thumbnail_url?: string | null;
+    countdown_end?: string | null;
+    countdown_label?: string | null;
   } | null>(null);
 
   // Drag-and-drop state
@@ -105,16 +113,19 @@ const DashboardLinks = () => {
         title: link.title,
         url: link.url,
         type: link.type || "standard",
+        schedule_start: link.schedule_start,
+        schedule_end: link.schedule_end,
+        link_group: link.link_group,
+        thumbnail_url: link.thumbnail_url,
         countdown_end: link.countdown_end || null,
         countdown_label: link.countdown_label || null,
       });
     }
   };
 
-  const handleSaveEdit = async (id: string, updates: { title: string; url: string; type: string; schedule_start?: string | null; schedule_end?: string | null; link_group?: string | null; countdown_end?: string | null; countdown_label?: string | null }) => {
+  const handleSaveEdit = async (id: string, updates: LinkUpdate) => {
     try {
-      const { title, url, type, countdown_end, countdown_label } = updates;
-      await updateLink(id, { title, url, type, countdown_end: countdown_end || null, countdown_label: countdown_label || null });
+      await updateLink(id, updates);
       toast({
         title: "Link updated",
         description: "Your changes have been saved.",
@@ -177,7 +188,7 @@ const DashboardLinks = () => {
 
       <main className="lg:ml-64 px-3 sm:px-6 lg:px-8 pb-8 pt-20 lg:pt-8 overflow-x-hidden">
         <div className="max-w-4xl mx-auto w-full">
-          <div className="rounded-xl border bg-card p-4 mb-4"><h2 className="font-semibold">Showcase your social media</h2><p className="text-sm text-muted-foreground">Add an active public Instagram post or reel, full TikTok video URL, YouTube video, Shorts, playlist or channel ID URL. Supported media appears in Featured content on your public profile. Add the Social media section in Storefront Studio to show it on your website. Private posts, shortened TikTok links and non-embeddable content may require opening the original platform.</p></div>
+          <AddSocialPost links={links} onPublish={post => addLink({ ...post, type: "standard", is_active: true })} />
           <SocialContentManager />
           {/* Header */}
           <div className="flex flex-col sm:flex-row sm:items-center gap-4 mb-8">
