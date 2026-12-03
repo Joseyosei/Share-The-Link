@@ -1,5 +1,5 @@
 import { writeFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { extname, resolve } from "node:path";
 import type { Plugin } from "vite";
 
 const origin = "https://sharethelink.app";
@@ -50,7 +50,7 @@ function marketingPathname(url: string) {
 }
 
 function marketingFilename(pathname: string) {
-  return pathname === "/" ? "home.html" : `marketing-${pathname.slice(1)}.html`;
+  return pathname === "/" ? "index.html" : `marketing-${pathname.slice(1)}.html`;
 }
 
 const headMarker = "<!-- Route SEO metadata -->";
@@ -125,6 +125,8 @@ export function marketingHtml(): Plugin {
           const pathname = marketingPathname(req.url);
           if (Object.hasOwn(marketingPages, pathname)) {
             req.url = "/" + marketingFilename(pathname);
+          } else if (!extname(pathname) && !pathname.startsWith("/api/")) {
+            req.url = "/spa.html";
           }
         }
         next();
@@ -139,6 +141,8 @@ export function marketingHtml(): Plugin {
       const html = shell.source;
       await Promise.all([
         writeFile(resolve(options.dir, "sitemap.xml"), renderMarketingSitemap()),
+        // Vercel serves index.html directly for the site root before rewrites.
+        writeFile(resolve(options.dir, "spa.html"), html),
         ...Object.entries(marketingPages).map(([pathname, page]) =>
           writeFile(
             resolve(options.dir!, marketingFilename(pathname)),

@@ -40,16 +40,12 @@
       "destination": "/api/$1"
     },
     {
-      "source": "/",
-      "destination": "/home.html"
-    },
-    {
       "source": "/:page(pricing|features|templates|signup|about|blog|careers|changelog|contact|docs|media|privacy|security|terms|login)",
       "destination": "/marketing-:page.html"
     },
     {
-      "source": "/((?!sitemap\\.xml|robots\\.txt|googlee25dd3d615b4d131\\.html|share-the-link-logo\\.jpg|videos/.*\\.mp4|favicon\\.ico|assets/|images/|blueprints/|placeholder\\.svg|home\\.html|marketing-[a-z]+\\.html).*)",
-      "destination": "/index.html"
+      "source": "/((?!sitemap\\.xml|robots\\.txt|googlee25dd3d615b4d131\\.html|share-the-link-logo\\.jpg|videos/.*\\.mp4|favicon\\.ico|assets/|images/|blueprints/|placeholder\\.svg|spa\\.html|marketing-[a-z]+\\.html).+)",
+      "destination": "/spa.html"
     }
   ],
   "crons": [
