@@ -20,7 +20,7 @@ export function verifiedMonthlyPrice(price:Stripe.Price,tier:"pro"|"business"){
  return price.id===config.stripePriceIds.monthly&&price.active&&price.livemode&&price.currency==="gbp"&&price.unit_amount===config.monthlyPrice*100&&price.recurring?.interval==="month"&&price.recurring?.interval_count===1&&product===config.stripeProductId;
 }
 export function subscriptionOwner(customer:Stripe.Customer|Stripe.DeletedCustomer,sub:Stripe.Subscription){
- if(customer.deleted)return null;
+ if(!("metadata" in customer))return null;
  const id=customer.metadata.supabase_user_id;
  if(!id||! /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)||sub.metadata.supabase_user_id&&sub.metadata.supabase_user_id!==id)return null;
  return id;

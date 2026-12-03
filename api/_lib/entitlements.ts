@@ -16,8 +16,8 @@ export async function resolvePlan(userId:string, email?:string){
  if(hint?.stripe_subscription_id&&["active","trialing"].includes(hint.status)){
   const linked=await stripe.subscriptions.retrieve(hint.stripe_subscription_id);
   const linkedCustomer=typeof linked.customer==="string"?await stripe.customers.retrieve(linked.customer):linked.customer;
-  if(!linkedCustomer.deleted&&linkedCustomer.metadata.supabase_user_id===userId&&!owned.some(c=>c.id===linkedCustomer.id))owned.push(linkedCustomer as Stripe.Customer);
-  else if(linkedCustomer.deleted||linkedCustomer.metadata.supabase_user_id!==userId)throw Error("Legacy subscription ownership requires review");
+  if(!("metadata" in linkedCustomer)||linkedCustomer.metadata.supabase_user_id!==userId)throw Error("Legacy subscription ownership requires review");
+  if(!owned.some(c=>c.id===linkedCustomer.id))owned.push(linkedCustomer);
  }
  let selected:{tier:PlanTier;subscription:Stripe.Subscription;customerId:string}|null=null;
  for(const customer of owned){

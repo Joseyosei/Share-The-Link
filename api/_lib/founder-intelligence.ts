@@ -6,7 +6,7 @@ import { handleCors } from "./cors.js";
 import { isRateLimited, tooManyRequests } from "./rate-limit.js";
 import { recordFounderEvent } from "./founder-events.js";
 import { calculateRecurringRevenue } from "../../src/lib/founder-metrics.js";
-import { PRICING_PLANS } from "../../src/lib/stripe-products.js";
+import { billingMode, subscriptionStripeKey, verifiedSubscriptionTier } from "./subscription-safety.js";
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader("Cache-Control", "private, no-store");
@@ -33,13 +33,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const onboarding = onboardingResult.error ? null : onboardingResult.data;
     let revenue = null;
     try {
-      if (!process.env.STRIPE_SECRET_KEY) throw new Error("Stripe not configured");
-      const stripe = new Stripe(process.env.STRIPE_SECRET_KEY,{apiVersion:"2025-04-30.basil" as any});
-      const known = new Set(PRICING_PLANS.filter(p=>p.id!=="free").flatMap(p=>[p.stripeProductId,...Object.values(p.stripePriceIds)].filter(Boolean)));
+      const mode=billingMode();
+      const key=subscriptionStripeKey();
+      if (!mode||!key) throw new Error("Platform billing mode unavailable");
+      const stripe = new Stripe(key,{apiVersion:"2025-04-30.basil" as any});
       const items: {amount:number;currency:string;interval:string;intervalCount:number;quantity:number}[] = [];
       let count = 0;
       for await (const sub of stripe.subscriptions.list({status:"active",limit:100})) {
-        if (!["pro","business","enterprise"].includes(sub.metadata?.tier) && !sub.items.data.some(i=>known.has(i.price.id)||known.has(typeof i.price.product==="string"?i.price.product:i.price.product.id))) continue;
+        if(sub.livemode!==(mode==="live")) throw new Error("Billing mode mismatch");
+        if(!verifiedSubscriptionTier(sub)) continue;
         count++;
         if (sub.items.has_more) throw new Error("Subscription items require pagination");
         for (const i of sub.items.data) {
@@ -48,7 +50,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
       }
       revenue = {...calculateRecurringRevenue(items),activeSubscriptions:count};
-    } catch (err) { console.error("Founder revenue unavailable",err); }
+    } catch { console.warn("Founder revenue unavailable"); }
     return res.status(200).json({...data,onboarding,revenue,generatedAt:new Date().toISOString(),days});
   } catch (err) {
     console.error("Founder intelligence unavailable",err);

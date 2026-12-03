@@ -1,3 +1,4 @@
+import { ANALYTICS_CONSENT_EVENT, profileDestination, profileTrafficEvent } from "@/lib/profile-traffic";
 import { SocialMediaGallery } from "@/components/profile/SocialMediaGallery";
 import { useParams, Link } from "react-router-dom";
 import { User, Share2, ExternalLink, Loader2, Github, Globe, Linkedin, Music, ChevronLeft, ChevronRight, QrCode, Calendar, Video, ArrowRight, Sun, Moon, ChevronDown, ShoppingBag, Image as ImageIcon, Eye, MapPin, ClipboardList } from "lucide-react";
@@ -6,7 +7,7 @@ import { InstagramIcon } from "@/components/icons/InstagramIcon";
 import { YouTubeIcon } from "@/components/icons/YouTubeIcon";
 import { QRCodeSVG } from "qrcode.react";
 import { Logo } from "@/components/Logo";
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { EmailCollector } from "@/components/profile/EmailCollector";
@@ -507,26 +508,6 @@ const Profile = () => {
           } catch {} // table may not exist
         }
 
-        // Track profile view using user_id from page data
-        if (resolvedUserId) {
-          try {
-            const visitorId = localStorage.getItem("stl_visitor_id") ||
-              `v_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
-            if (!localStorage.getItem("stl_visitor_id")) {
-              localStorage.setItem("stl_visitor_id", visitorId);
-            }
-            fetch("/api/track-event", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                event_type: "profile_view",
-                user_id: resolvedUserId,
-                visitor_id: visitorId,
-                referrer: document.referrer || null,
-              }),
-            }).catch(() => {}); // fire and forget
-          } catch {}
-        }
       } catch (err) {
         console.error('Unexpected error:', err);
         setNotFound(true);
@@ -537,6 +518,19 @@ const Profile = () => {
 
     fetchProfile();
   }, [username]);
+
+  const viewedProfile = useRef<string|null>(null);
+  useEffect(() => {
+    // On a client-side navigation, do not count the previous profile as this one.
+    if (!username || !creatorId || profile?.username.toLowerCase()!==username.toLowerCase() || loading || notFound) return;
+    const key = creatorId+":"+username;
+    const track = () => {
+      if (viewedProfile.current!==key && profileTrafficEvent(creatorId,"profile_view")) viewedProfile.current=key;
+    };
+    track();
+    window.addEventListener(ANALYTICS_CONSENT_EVENT,track);
+    return () => window.removeEventListener(ANALYTICS_CONSENT_EVENT,track);
+  },[creatorId,loading,notFound,profile?.username,username]);
 
   // Filter links by schedule (hide links outside their schedule window)
   // NOTE: must be defined before the SEO useEffect which references it
@@ -695,35 +689,17 @@ const Profile = () => {
     }
   };
 
-  const handleLinkClick = async (linkId: string, url: string) => {
+  const handleLinkClick = (linkId: string, url: string) => {
+    const destination = profileDestination(url);
+    if (!destination) return;
+    // Keep opening the destination within the original click, not after network reads.
+    window.open(destination, "_blank", "noopener,noreferrer");
+    if (creatorId) profileTrafficEvent(creatorId,"link_click",linkId);
     try {
-      await supabase.rpc('increment_link_click' as never, { link_id: linkId } as never);
-    } catch (err) {
-      console.error('Click tracking failed:', err);
-    }
-    try {
-      const { data: profileRecord } = await supabase
-        .from("profiles")
-        .select("user_id")
-        .eq("username", username)
-        .single();
-      if (profileRecord) {
-        const visitorId = localStorage.getItem("stl_visitor_id") || 
-          `v_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
-        fetch("/api/track-event", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            event_type: "link_click",
-            user_id: profileRecord.user_id,
-            link_id: linkId,
-            visitor_id: visitorId,
-            referrer: document.referrer || null,
-          }),
-        }).catch(() => {});
+      if (localStorage.getItem("stl-cookie-consent") === "accepted") {
+        void Promise.resolve(supabase.rpc("increment_link_click" as never, {link_id:linkId} as never)).catch(()=>{});
       }
-    } catch {}
-    window.open(url, "_blank", "noopener,noreferrer");
+    } catch { /* Storage is optional. */ }
   };
 
   if (loading) {

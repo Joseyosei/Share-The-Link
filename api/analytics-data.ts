@@ -20,6 +20,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.query.scope === "onboarding") return onboardingHandler(req, res);
   if (req.query.scope === "founder") return founderHandler(req, res);
   if (handleCors(req, res)) return;
+  res.setHeader("Cache-Control", "private, no-store");
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
 
   if (isRateLimited(getClientIp(req), 30)) return tooManyRequests(res);
@@ -30,7 +31,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   try {
     // Use authenticated userId -- never trust req.body for identity
     const user_id = auth.userId;
-    const { range } = req.body;
+    const { range } = req.body || {};
     if (range && !isOneOf(range, ["7 days", "30 days", "90 days", "All time"])) {
       return res.status(400).json({ error: "Invalid range" });
     }
@@ -45,20 +46,26 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     since.setDate(since.getDate() - daysBack);
     const sinceISO = since.toISOString();
 
-    // Fetch all events for this user within range
-    const { data: events, error } = await supabaseAdmin
-      .from("analytics_events")
-      .select("*")
-      .eq("user_id", user_id)
-      .gte("created_at", sinceISO)
-      .order("created_at", { ascending: true });
-
-    if (error) {
-      console.error("Analytics fetch error:", error);
-      return res.status(500).json({ error: "Failed to fetch analytics" });
+    // Page explicitly. Never display a capped count as the total.
+    const pageSize = 500;
+    const maxPages = 20;
+    const allEvents: any[] = [];
+    for (let page=0; page<maxPages; page++) {
+      const {data: events,error}=await supabaseAdmin.from("analytics_events")
+        .select("created_at,event_type,visitor_id,ip_address,device_type,country,link_id")
+        .eq("user_id",user_id).gte("created_at",sinceISO)
+        .order("created_at",{ascending:true}).order("id",{ascending:true})
+        .range(page*pageSize,(page+1)*pageSize-1);
+      if (error) {
+        console.error("Analytics fetch error",error.code);
+        return res.status(503).json({error:"Could not load analytics",code:"ANALYTICS_UNAVAILABLE"});
+      }
+      allEvents.push(...(events||[]));
+      if ((events||[]).length<pageSize) break;
+      if (page===maxPages-1) {
+        return res.status(422).json({error:"Choose a shorter date range to see a complete report.",code:"ANALYTICS_RANGE_TOO_LARGE"});
+      }
     }
-
-    const allEvents = events || [];
     const views = allEvents.filter((e: any) => e.event_type === "page_view" || e.event_type === "profile_view");
     const clicks = allEvents.filter((e: any) => e.event_type === "link_click");
     const uniqueVisitors = new Set(allEvents.map((e: any) => e.visitor_id || e.ip_address).filter(Boolean)).size;
@@ -148,12 +155,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     // Fetch link titles
-    const linkIds = Object.keys(linkClickCounts);
+    const linkIds = Object.keys(linkClickCounts).sort((a,b)=>linkClickCounts[b]-linkClickCounts[a]).slice(0,5);
     let topLinks: { name: string; clicks: number; id: string }[] = [];
     if (linkIds.length > 0) {
       const { data: linksData } = await supabaseAdmin
         .from("links")
         .select("id, title")
+        .eq("user_id",user_id)
         .in("id", linkIds);
 
       const linkTitleMap = new Map((linksData || []).map((l: any) => [l.id, l.title]));

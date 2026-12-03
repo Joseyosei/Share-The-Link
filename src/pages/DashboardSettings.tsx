@@ -1,3 +1,4 @@
+import { formatRecurringPrice } from "@/lib/billing-display";
 import { useState, useEffect } from "react";
 import { ArrowLeft, User, Lock, Trash2, Camera, Github, Globe, Linkedin, CreditCard, AlertTriangle, CheckCircle, XCircle, ExternalLink, Music } from "lucide-react";
 import { XIcon } from "@/components/icons/XIcon";
@@ -29,7 +30,8 @@ const DashboardSettings = () => {
     };
     getUser();
   }, []);
-  const { subscription, loading: subLoading, cancelSubscription, reactivateSubscription, openCustomerPortal } = useSubscription();
+  const { subscription, loading: subLoading, verificationUnavailable, checkSubscription, cancelSubscription, reactivateSubscription, openCustomerPortal } = useSubscription();
+  const recurringPrice = formatRecurringPrice(subscription.recurringPrice);
   const [isLoading, setIsLoading] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
@@ -655,11 +657,11 @@ const DashboardSettings = () => {
                 <div>
                   <p className="text-sm text-muted-foreground">Current Plan</p>
                   <p className="text-2xl font-bold text-foreground capitalize">
-                    {subscription?.tier || "Free"}
+                    {subLoading ? "Checking…" : verificationUnavailable ? "Not verified" : subscription.planName}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
-                  {subscription?.cancelAtPeriodEnd ? (
+                  {subLoading || verificationUnavailable ? null : subscription?.cancelAtPeriodEnd ? (
                     <span className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 text-amber-500 text-sm font-medium">
                       <AlertTriangle className="w-3.5 h-3.5" />
                       Cancels soon
@@ -677,13 +679,17 @@ const DashboardSettings = () => {
                 </div>
               </div>
 
-              {subscription?.subscribed && subscription.tier !== "free" && (
+              {verificationUnavailable && (
+                <div role="status" className="text-sm text-muted-foreground">
+                  We couldn’t verify your current plan. Your subscription was not changed.{" "}
+                  <Button variant="ghost" size="sm" onClick={()=>void checkSubscription()}>Check again</Button>
+                </div>
+              )}
+              {!verificationUnavailable && subscription?.subscribed && subscription.tier !== "free" && (
                 <div className="text-sm text-muted-foreground space-y-1">
-                  <p>
-                    Price: <span className="text-foreground font-medium">
-                      {subscription.tier === "pro" ? "\u00A37/mo" : subscription.tier === "business" ? "\u00A323/mo" : "\u00A3100/mo"}
-                    </span>
-                  </p>
+                  {recurringPrice ? (
+                    <p>Base plan price: <span className="text-foreground font-medium">{recurringPrice}</span> <span>(before taxes or discounts)</span></p>
+                  ) : <p>See your Stripe invoices for your current price.</p>}
                   {subscription.currentPeriodEnd && (
                     <p>
                       {subscription.cancelAtPeriodEnd ? "Access until" : "Next billing date"}:{" "}
@@ -780,7 +786,7 @@ const DashboardSettings = () => {
               )}
 
               {/* Upgrade CTA for free users */}
-              {(!subscription?.subscribed || subscription.tier === "free") && (
+              {!subLoading && !verificationUnavailable && (!subscription?.subscribed || subscription.tier === "free") && (
                 <Button
                   asChild
                   className="w-full py-5 gradient-button text-primary-foreground hover:opacity-90"

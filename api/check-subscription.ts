@@ -57,8 +57,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   if(action==="usage"){
-    try{const {tier}=await resolvePlan(auth.userId,auth.email);return res.json(await usageSnapshot(auth.userId,tier));}
-    catch(error){return res.status(503).json({error:"Plan usage unavailable; verify billing and migrations."});}
+    let tier: Awaited<ReturnType<typeof resolvePlan>>["tier"];
+    try { ({tier}=await resolvePlan(auth.userId,auth.email)); }
+    catch {
+      console.warn("Plan usage: subscription verification unavailable");
+      return res.status(503).json({error:"We couldn't verify your plan right now. Your subscription is unchanged.",code:"PLAN_VERIFICATION_UNAVAILABLE"});
+    }
+    try { return res.json(await usageSnapshot(auth.userId,tier)); }
+    catch (error) {
+      const code=(error as {code?:string}|null)?.code;
+      const missing=["PGRST202","PGRST205","42P01","42883"].includes(code||"");
+      console.warn("Plan usage: data unavailable",{missingSchema:missing});
+      return res.status(503).json({error:"Usage counts are temporarily unavailable. Your subscription is unchanged.",code:missing?"USAGE_SCHEMA_UNAVAILABLE":"USAGE_UNAVAILABLE"});
+    }
   }
   // --- ACTION: cancel / reactivate subscription ---
   if (action === "cancel" || action === "reactivate") {
@@ -136,6 +147,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   try{
    const {tier,subscription:sub}=await resolvePlan(auth.userId,auth.email);
    const item=sub?.items.data[0] as any;
-   return res.json({subscribed:!!sub,tier,planName:PLAN_POLICY[tier].name,subscriptionId:sub?.id,status:sub?.status,currentPeriodStart:item?.current_period_start?new Date(item.current_period_start*1000).toISOString():null,currentPeriodEnd:item?.current_period_end?new Date(item.current_period_end*1000).toISOString():null,cancelAtPeriodEnd:sub?.cancel_at_period_end});
+   const recurring=item?.price?.recurring;
+   const unitAmount=item?.price?.unit_amount;
+   const amount=unitAmount==null?null:unitAmount*(item.quantity??1);
+   const recurringPrice=Number.isSafeInteger(amount)&&recurring&&item.price.currency==="gbp"&&recurring.usage_type==="licensed"
+    ? {amount,currency:item.price.currency,interval:recurring.interval,intervalCount:recurring.interval_count}:undefined;
+   return res.json({subscribed:!!sub,tier,planName:PLAN_POLICY[tier].name,subscriptionId:sub?.id,status:sub?.status,currentPeriodStart:item?.current_period_start?new Date(item.current_period_start*1000).toISOString():null,currentPeriodEnd:item?.current_period_end?new Date(item.current_period_end*1000).toISOString():null,cancelAtPeriodEnd:sub?.cancel_at_period_end,recurringPrice});
   }catch(error){console.error("Plan check unavailable");return res.status(503).json({error:"Billing verification unavailable. Contact support if you have a legacy subscription."});}
 }

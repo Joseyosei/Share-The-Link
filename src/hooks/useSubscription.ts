@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { PRICING_PLANS } from "@/lib/stripe-products";
 import { authFetch } from "@/lib/auth-fetch";
+import type { RecurringPrice } from "@/lib/billing-display";
 
 export type SubscriptionTier = "free" | "pro" | "business" | "enterprise";
 
@@ -15,6 +16,7 @@ export interface SubscriptionData {
   currentPeriodStart?: string;
   currentPeriodEnd?: string;
   cancelAtPeriodEnd?: boolean;
+  recurringPrice?: RecurringPrice;
 }
 
 // Re-export pricing tiers for components that import PRICING_TIERS from here
@@ -35,6 +37,7 @@ export function useSubscription() {
     planName: "Free",
   });
   const [loading, setLoading] = useState(true);
+  const [verificationUnavailable,setVerificationUnavailable] = useState(false);
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   const checkoutLock = useRef(false);
 
@@ -42,6 +45,7 @@ export function useSubscription() {
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user?.email) {
+        setVerificationUnavailable(false);
         setSubscription({ subscribed: false, tier: "free", planName: "Free" });
         setLoading(false);
         return;
@@ -56,6 +60,7 @@ export function useSubscription() {
       if (!resp.ok) throw new Error("Failed to check subscription");
 
       const data = await resp.json();
+      setVerificationUnavailable(false);
       setSubscription({
         subscribed: data.subscribed || false,
         tier: (Object.prototype.hasOwnProperty.call(TIER_LIMITS, data.tier) ? data.tier : "free") as SubscriptionTier,
@@ -65,9 +70,11 @@ export function useSubscription() {
         currentPeriodStart: data.currentPeriodStart,
         currentPeriodEnd: data.currentPeriodEnd,
         cancelAtPeriodEnd: data.cancelAtPeriodEnd,
+        recurringPrice: data.recurringPrice,
       });
     } catch (error) {
       console.error("Subscription check error:", error);
+      setVerificationUnavailable(true);
       // Keep the last known state during a temporary service failure.
     } finally {
       setLoading(false);
@@ -173,6 +180,7 @@ export function useSubscription() {
   return {
     subscription,
     loading,
+    verificationUnavailable,
     startCheckout,
     checkoutLoading,
     cancelSubscription,

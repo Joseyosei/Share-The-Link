@@ -49,5 +49,13 @@ export default async function handler(req:VercelRequest,res:VercelResponse){
   const revision=checked(await db.rpc("save_creator_website",{p_user:auth.userId,p_revision:body.revision,p_config:config,p_action:body.action}));
   if(revision===-1)return res.status(409).json({error:"Another tab saved a newer version. Reload before saving.",code:"REVISION_CONFLICT"});
   return res.json({revision,publishedAt:body.action==="publish"?new Date().toISOString():body.action==="unpublish"?null:undefined});
- }catch(e){console.error("Website studio unavailable",e instanceof Error?e.message:(e as any)?.code);return res.status(503).json({error:"Website service unavailable. Verify the Storefront Studio migration."});}
+ }catch(e){
+  const code=(e as {code?:string}|null)?.code;
+  const missing=["PGRST202","PGRST205","42P01","42883"].includes(code||"");
+  console.warn("Website studio unavailable",{missingSchema:missing});
+  return res.status(503).json({
+   error:missing?"Publishing is not set up yet. You can still edit and save on this device.":"Website service is temporarily unavailable. Your published website is unchanged.",
+   code:missing?"STUDIO_SCHEMA_UNAVAILABLE":"STUDIO_UNAVAILABLE",
+  });
+ }
 }

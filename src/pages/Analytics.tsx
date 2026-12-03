@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Eye, MousePointerClick, Percent, Users, Download, Lightbulb, FileSpreadsheet, FileText, TrendingUp, TrendingDown, AlertTriangle, CheckCircle, Info, Loader2, RefreshCw } from "lucide-react";
 import { Sidebar } from "@/components/dashboard/Sidebar";
 import { MobileSidebar } from "@/components/dashboard/MobileSidebar";
@@ -24,7 +24,6 @@ import {
   Bar,
 } from "recharts";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
 import { authFetch } from "@/lib/auth-fetch";
 
 const timeRanges = ["7 days", "30 days", "90 days", "All time"];
@@ -44,44 +43,52 @@ interface AnalyticsData {
 const Analytics = () => {
   const { toast } = useToast();
   const [selectedRange, setSelectedRange] = useState("7 days");
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [data, setData] = useState<AnalyticsData | null>(null);
+  const [result, setResult] = useState<{range:string;state:"loading"|"success"|"error";data:AnalyticsData|null;message?:string}>({
+    range: selectedRange, state: "loading", data: null,
+  });
+  const activeRequest = useRef<AbortController|null>(null);
 
-  const fetchAnalytics = useCallback(async (showRefresh = false) => {
-    if (showRefresh) setRefreshing(true);
-    else setLoading(true);
-
+  const fetchAnalytics = useCallback(async () => {
+    activeRequest.current?.abort();
+    const request = new AbortController();
+    activeRequest.current = request;
+    setResult(previous => ({range:selectedRange,state:"loading",data:previous.range===selectedRange?previous.data:null}));
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-
       const response = await authFetch("/api/analytics-data", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ range: selectedRange }),
+        signal: request.signal,
       });
-
-      if (!response.ok) throw new Error("Failed to fetch analytics");
-      const result = await response.json();
-      setData(result);
+      const next = await response.json();
+      if (!response.ok) throw new Error(next?.code==="ANALYTICS_RANGE_TOO_LARGE" ? "Choose a shorter date range to see a complete report." : "Analytics request failed");
+      if (
+        !next ||
+        ![next.totalViews,next.totalClicks,next.uniqueVisitors].every(n=>Number.isFinite(n)&&n>=0) ||
+        typeof next.clickRate!=="string" ||
+        ![next.chartData,next.deviceData,next.topCountries,next.topLinks,next.insights].every(Array.isArray)
+      ) throw new Error("Invalid analytics response");
+      if (!request.signal.aborted) setResult({range:selectedRange,state:"success",data:next});
     } catch (error) {
-      console.error("Analytics fetch error:", error);
+      const message = error instanceof Error && error.message==="Choose a shorter date range to see a complete report." ? error.message : undefined;
+      if (!request.signal.aborted) setResult(previous => ({range:selectedRange,state:"error",message,data:previous.range===selectedRange?previous.data:null}));
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (activeRequest.current === request) activeRequest.current=null;
     }
   }, [selectedRange]);
 
   useEffect(() => {
-    fetchAnalytics();
+    void fetchAnalytics();
+    const interval = setInterval(() => {
+      if (!document.hidden && !activeRequest.current) void fetchAnalytics();
+    }, 30000);
+    return () => { clearInterval(interval); activeRequest.current?.abort(); };
   }, [fetchAnalytics]);
 
-  // Auto-refresh every 30 seconds
-  useEffect(() => {
-    const interval = setInterval(() => fetchAnalytics(true), 30000);
-    return () => clearInterval(interval);
-  }, [fetchAnalytics]);
+  const current = result.range===selectedRange ? result : null;
+  const data = current?.data ?? null;
+  const loading = !current || current.state==="loading";
+  const failed = current?.state==="error";
+  const canExport = current?.state==="success" && data!==null;
 
   const stats = {
     totalViews: data?.totalViews ?? 0,
@@ -101,6 +108,7 @@ const Analytics = () => {
   const insights = data?.insights ?? [];
 
   const exportToCSV = () => {
+    if (!canExport) return;
     const headers = ["Date", "Views", "Clicks"];
     const csvData = viewsData.map((row) => `${row.fullDate || row.date},${row.views},${row.clicks}`);
     const csvContent = [headers.join(","), ...csvData].join("\n");
@@ -118,6 +126,7 @@ const Analytics = () => {
   };
 
   const exportToExcel = () => {
+    if (!canExport) return;
     const summaryData = [
       `Total Views,${stats.totalViews}`,
       `Link Clicks,${stats.linkClicks}`,
@@ -142,6 +151,7 @@ const Analytics = () => {
   };
 
   const copyForGoogleSheets = () => {
+    if (!canExport) return;
     const headers = "Date\tViews\tClicks";
     const tsvData = viewsData.map((row) => `${row.fullDate || row.date}\t${row.views}\t${row.clicks}`);
     const tsvContent = [headers, ...tsvData].join("\n");
@@ -167,7 +177,7 @@ const Analytics = () => {
       <main className="lg:ml-64 px-4 sm:px-6 lg:px-8 pb-8 pt-20 lg:pt-8">
         <div className="max-w-6xl mx-auto">
           {/* Header */}
-          <div className="flex items-center justify-between mb-8">
+          <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h1 className="text-2xl sm:text-3xl font-bold text-foreground mb-1">
                 Analytics
@@ -180,16 +190,16 @@ const Analytics = () => {
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => fetchAnalytics(true)}
-                disabled={refreshing}
+                onClick={() => void fetchAnalytics()}
+                disabled={loading}
                 className="gap-1.5"
               >
-                <RefreshCw className={`w-4 h-4 ${refreshing ? "animate-spin" : ""}`} />
-                {refreshing ? "Refreshing" : "Refresh"}
+                <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+                {loading ? "Refreshing" : "Refresh"}
               </Button>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="outline" className="gap-2">
+                  <Button variant="outline" className="gap-2" disabled={!canExport}>
                     <Download className="w-4 h-4" />
                     Export Data
                   </Button>
@@ -213,10 +223,11 @@ const Analytics = () => {
           </div>
 
           {/* Time Range Selector */}
-          <div className="flex gap-2 mb-8">
+          <div className="mb-8 flex flex-wrap gap-2">
             {timeRanges.map((range) => (
               <button
                 key={range}
+                aria-pressed={selectedRange===range}
                 onClick={() => setSelectedRange(range)}
                 className={`px-4 py-2 rounded-xl font-medium transition-all ${
                   selectedRange === range
@@ -229,12 +240,23 @@ const Analytics = () => {
             ))}
           </div>
 
-          {loading ? (
-            <div className="flex items-center justify-center py-32">
-              <Loader2 className="w-8 h-8 animate-spin text-primary" />
+          {failed && (
+            <div role="alert" className="mb-6 rounded-xl border border-destructive/30 bg-card p-5">
+              <h2 className="font-semibold">Could not load analytics</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {current?.message ?? (data ? "Showing the last successful results for this period. Refresh to update them." : "The numbers for this period are unavailable, not zero.")}
+              </p>
+              <Button variant="outline" className="mt-3" onClick={() => void fetchAnalytics()}>Try again</Button>
             </div>
-          ) : (
+          )}
+          {!data && loading && (
+            <div role="status" className="flex items-center justify-center gap-2 py-24 text-muted-foreground">
+              <Loader2 className="h-6 w-6 animate-spin text-primary" aria-hidden="true" /> Loading analytics…
+            </div>
+          )}
+          {data && (
             <>
+              {canExport && stats.totalViews===0 && stats.linkClicks===0 && <p role="status" className="mb-5 text-sm text-muted-foreground">No views or link clicks were recorded for this period.</p>}
               {/* Stats Cards */}
               <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
                 <StatCard icon={Eye} label="Total Views" value={stats.totalViews} color="text-primary" bgColor="bg-primary/10" />
@@ -248,7 +270,7 @@ const Analytics = () => {
                 {/* Views & Clicks Chart */}
                 <div className="bg-card rounded-2xl p-6 shadow-lg">
                   <h3 className="text-lg font-semibold text-foreground mb-4">
-                    Views & Clicks Over Time
+                    Views & Clicks Over Time{selectedRange==="90 days"||selectedRange==="All time" ? " (last 30 days)" : ""}
                   </h3>
                   <ResponsiveContainer width="100%" height={300}>
                     <LineChart data={viewsData}>

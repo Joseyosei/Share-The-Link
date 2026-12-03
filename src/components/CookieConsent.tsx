@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Cookie, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ANALYTICS_CONSENT_EVENT } from "@/lib/profile-traffic";
 
 const COOKIE_CONSENT_KEY = "stl-cookie-consent";
 
@@ -17,6 +18,7 @@ export const CookieConsent = () => {
 
   const handleAccept = () => {
     localStorage.setItem(COOKIE_CONSENT_KEY, "accepted");
+    window.dispatchEvent(new Event(ANALYTICS_CONSENT_EVENT));
     setVisible(false);
   };
 

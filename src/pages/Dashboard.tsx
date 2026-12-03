@@ -36,7 +36,7 @@ const Dashboard = () => {
     toggleLink 
   } = useLinks();
   const { settings: appearanceSettings } = useAppearanceSettings();
-  const { subscription, loading: subscriptionLoading } = useSubscription();
+  const { subscription, loading: subscriptionLoading, verificationUnavailable } = useSubscription();
   
   // Look up the user's selected theme
   const userTheme = themes.find((t) => t.id === appearanceSettings?.theme) || themes[0];
@@ -192,7 +192,7 @@ const Dashboard = () => {
                     )}
                   </div>
                   <p className="text-muted-foreground text-sm sm:text-base">
-                    Build your page, grow your audience and start selling.
+                    Build your page and share the links that matter.
                   </p>
                 </>
               )}
@@ -202,7 +202,7 @@ const Dashboard = () => {
                 <Button variant="outline" onClick={() => { void copyProfile(); }}><Copy className="w-4 h-4 mr-2" /> Copy link</Button>
                 <Button asChild className="gradient-button text-primary-foreground"><a href={profilePath} target="_blank" rel="noopener noreferrer">View profile</a></Button>
               </>}
-              {!subscriptionLoading && !subscription.subscribed && <Button variant="outline" asChild><Link to="/pricing">Compare plans</Link></Button>}
+              {!subscriptionLoading && !verificationUnavailable && !subscription.subscribed && <Button variant="outline" asChild><Link to="/pricing">Compare plans</Link></Button>}
             </div>
           </div>
 
@@ -228,7 +228,7 @@ const Dashboard = () => {
                 />
               </div>
 
-              {!loading && profile && <CreatorOnboarding key={"onboarding:"+profile.user_id} userId={profile.user_id} profileReady={Boolean(profile.full_name?.trim() && profile.avatar_url?.trim())} hasPage={Boolean(profilePath)} activeLinks={stats.activeLinks} totalLinks={stats.totalLinks} isFree={!subscriptionLoading && !subscription.subscribed} onAdd={()=>setIsAddModalOpen(true)} onCopy={copyProfile}/>} 
+              {!loading && profile && <CreatorOnboarding key={"onboarding:"+profile.user_id} userId={profile.user_id} profileReady={Boolean(profile.full_name?.trim() && profile.avatar_url?.trim())} hasPage={Boolean(profilePath)} activeLinks={stats.activeLinks} totalLinks={stats.totalLinks} isFree={!subscriptionLoading && !verificationUnavailable && !subscription.subscribed} onAdd={()=>setIsAddModalOpen(true)} onCopy={copyProfile}/>}
               {!loading && profile && <PlanUsage key={"usage:"+profile.user_id}/>}
               <section aria-label="Creator workspace" className="space-y-3">
                 <h2 className="text-xl font-semibold">Grow your business</h2>
