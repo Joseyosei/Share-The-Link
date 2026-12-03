@@ -2,8 +2,13 @@ import type Stripe from "stripe";
 import {getPlanById} from "../../src/lib/stripe-products.js";
 import {identifyPaidTier} from "../../src/lib/plan-policy.js";
 type Env=Record<string,string|undefined>;
+export function subscriptionStripeKey(env:Env=process.env):string|undefined{
+ const target=env.VERCEL_ENV;
+ if(env.STL_LIVE_SUBSCRIPTIONS==="true"&&(!target||target==="production")&&env.STL_SUBSCRIPTION_STRIPE_KEY)return env.STL_SUBSCRIPTION_STRIPE_KEY;
+ return env.STRIPE_SECRET_KEY;
+}
 export function billingMode(env:Env=process.env):"live"|"test"|null{
- const key=env.STRIPE_SECRET_KEY||"",target=env.VERCEL_ENV;
+ const key=subscriptionStripeKey(env)||"",target=env.VERCEL_ENV;
  // Explicit deployment-scoped opt-in; missing Vercel system env is not a preview fallback.
  if(env.STL_LIVE_SUBSCRIPTIONS==="true"&&(!target||target==="production")&&/^(sk|rk)_live_/.test(key))return "live";
  if(env.STL_LIVE_SUBSCRIPTIONS!=="true"&&(target==="preview"||target==="development")&&env.SUBSCRIPTION_CHECKOUT_ENABLED==="true"&&/^(sk|rk)_test_/.test(key))return "test";
@@ -34,10 +39,11 @@ export function validCheckoutReturn(session:Stripe.Checkout.Session,userId:strin
 }
 export async function checkoutReadiness(retrieve:(id:string)=>Promise<Stripe.Price>,env:Env=process.env){
  if(billingMode(env)!=="live"||!env.STRIPE_WEBHOOK_SECRET){
+  const stripeKey=subscriptionStripeKey(env)||"";
   if(env===process.env)console.warn("stl_billing_readiness",{
    liveOptIn:env.STL_LIVE_SUBSCRIPTIONS==="true",
    target:env.VERCEL_ENV==="production"?"production":env.VERCEL_ENV?"other":"unset",
-   stripeKeyMode:/^(sk|rk)_live_/.test(env.STRIPE_SECRET_KEY||"")?"live":/^(sk|rk)_test_/.test(env.STRIPE_SECRET_KEY||"")?"test":env.STRIPE_SECRET_KEY?"unrecognized":"unset",
+   stripeKeyMode:/^(sk|rk)_live_/.test(stripeKey)?"live":/^(sk|rk)_test_/.test(stripeKey)?"test":stripeKey?"unrecognized":"unset",
    webhookConfigured:Boolean(env.STRIPE_WEBHOOK_SECRET),
   });
   return {ready:false,plans:{pro:false,business:false}};

@@ -1,9 +1,9 @@
-import { verifiedSubscriptionTier } from "./subscription-safety.js";
+import { verifiedSubscriptionTier,subscriptionStripeKey } from "./subscription-safety.js";
 import Stripe from "stripe";
 import { createClient } from "@supabase/supabase-js";
 import { identifyPaidTier,PLAN_POLICY,type PlanTier } from "../../src/lib/plan-policy.js";
 export const entitlementDb=()=>createClient(process.env.SUPABASE_URL||process.env.VITE_SUPABASE_URL||process.env.NEXT_PUBLIC_SUPABASE_URL||"",process.env.SUPABASE_SERVICE_ROLE_KEY||"",{auth:{persistSession:false,autoRefreshToken:false}});
-export const billingStripe=()=>new Stripe(process.env.STRIPE_SECRET_KEY!,{apiVersion:"2025-04-30.basil" as any});
+export const billingStripe=()=>new Stripe(subscriptionStripeKey()!,{apiVersion:"2025-04-30.basil" as any});
 export async function resolvePlan(userId:string, email?:string){
  const db=entitlementDb(),stripe=billingStripe();
  if(!email){const {data,error}=await db.auth.admin.getUserById(userId);if(error||!data.user?.email)throw Error("Account unavailable");email=data.user.email;}

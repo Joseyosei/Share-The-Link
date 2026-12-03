@@ -1,4 +1,4 @@
-import { billingMode,validCheckoutReturn,verifiedSubscriptionTier } from "./_lib/subscription-safety.js";
+import { billingMode,validCheckoutReturn,verifiedSubscriptionTier,subscriptionStripeKey } from "./_lib/subscription-safety.js";
 import { resolvePlan,usageSnapshot } from "./_lib/entitlements.js";
 import { PLAN_POLICY,identifyPaidTier } from "../src/lib/plan-policy.js";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
@@ -8,7 +8,7 @@ import { handleCors } from "./_lib/cors.js";
 import { verifyAuth, unauthorized } from "./_lib/auth.js";
 import { isRateLimited, getClientIp, tooManyRequests } from "./_lib/rate-limit.js";
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
+const stripe = new Stripe(subscriptionStripeKey()!, {
   apiVersion: "2025-04-30.basil" as any,
 });
 
@@ -112,7 +112,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (!amount || amount < 1 || amount > 10000) return res.status(400).json({ error: "Invalid tip amount" });
       if (!streamId) return res.status(400).json({ error: "streamId required" });
 
-      const paymentIntent = await stripe.paymentIntents.create({
+      // Tips keep their existing Stripe credentials; subscription rollout never switches tips live.
+      const tipsStripe=new Stripe(process.env.STRIPE_SECRET_KEY!,{apiVersion:"2025-04-30.basil" as any});
+      const paymentIntent = await tipsStripe.paymentIntents.create({
         amount: Math.round(amount * 100), // Convert to pence/cents
         currency: "gbp",
         metadata: {

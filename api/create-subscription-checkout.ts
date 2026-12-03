@@ -1,4 +1,4 @@
-import { billingMode,verifiedMonthlyPrice,checkoutReadiness } from "./_lib/subscription-safety.js";
+import { billingMode,verifiedMonthlyPrice,checkoutReadiness,subscriptionStripeKey } from "./_lib/subscription-safety.js";
 import { recordFounderEvent } from "./_lib/founder-events.js";
 import { resolvePlan } from "./_lib/entitlements.js";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
@@ -9,7 +9,7 @@ import { isRateLimited, getClientIp, tooManyRequests } from "./_lib/rate-limit.j
 import { isOneOf, badRequest } from "./_lib/validate.js";
 import { PRICING_PLANS } from "../src/lib/stripe-products.js";
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
+const stripe = new Stripe(subscriptionStripeKey()!, {
   apiVersion: "2025-04-30.basil" as any,
 });
 

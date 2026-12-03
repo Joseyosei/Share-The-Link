@@ -19,5 +19,5 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec vitest run tests/founder-metrics.test.ts tests/creator-onboarding.test.ts tests/commerce.test.ts tests/plan-policy.test.ts tests/storefront-studio.test.ts tests/social-media.test.ts tests/social-content.test.ts tests/creator-ai.test.ts tests/local-ai.test.ts tests/production-release.test.ts tests/subscription-repair.test.ts
+      - run: pnpm exec vitest run tests/founder-metrics.test.ts tests/creator-onboarding.test.ts tests/commerce.test.ts tests/plan-policy.test.ts tests/storefront-studio.test.ts tests/social-media.test.ts tests/social-content.test.ts tests/creator-ai.test.ts tests/local-ai.test.ts tests/production-release.test.ts tests/subscription-repair.test.ts tests/subscription-handler-smoke.test.ts
       - run: pnpm build

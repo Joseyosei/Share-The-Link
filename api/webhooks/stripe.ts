@@ -1,4 +1,4 @@
-import { billingMode,invoiceSubscription,verifiedSubscriptionTier,subscriptionOwner } from "../_lib/subscription-safety.js";
+import { billingMode,invoiceSubscription,verifiedSubscriptionTier,subscriptionOwner,subscriptionStripeKey } from "../_lib/subscription-safety.js";
 import { identifyPaidTier } from "../../src/lib/plan-policy.js";
 import { recordFounderEvent } from "../_lib/founder-events.js";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
@@ -6,7 +6,7 @@ import Stripe from "stripe";
 import { commerceWebhook } from "../_lib/digital-commerce.js";
 import { createClient } from "@supabase/supabase-js";
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
+const stripe = new Stripe(subscriptionStripeKey()!, {
   apiVersion: "2025-04-30.basil" as any,
 });
 
