@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Sidebar } from "@/components/dashboard/Sidebar";
+import { AiConnectorCard } from "@/components/dashboard/AiConnectorCard";
 import { MobileSidebar } from "@/components/dashboard/MobileSidebar";
 import { useToast } from "@/hooks/use-toast";
 import { useSubscription } from "@/hooks/useSubscription";
@@ -316,6 +317,8 @@ const DashboardIntegrations = () => {
               </Badge>
             </div>
           </div>
+
+          {import.meta.env.VITE_STL_MCP_ENABLED === "true" && <AiConnectorCard />}
 
           {/* Search */}
           <div className="relative mb-6">

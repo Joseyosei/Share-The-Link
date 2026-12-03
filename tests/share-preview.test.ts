@@ -39,7 +39,8 @@ describe("public search and social metadata", () => {
   });
 
   it("routes the exact marketing URLs for any user agent without changing the API or SPA fallback", () => {
-    const [api, pages, fallback] = vercel.rewrites;
+    const [connector, api, pages, fallback] = vercel.rewrites;
+    expect(connector).toEqual({ source: "/api/mcp", destination: "/api/ai-page-builder?__stl_connector=1" });
     expect(api).toEqual({ source: "/api/(.*)", destination: "/api/$1" });
     expect(pages.destination).toBe("/marketing-:page.html");
     const names = pages.source.match(/^\/:page\((.+)\)$/)?.[1].split("|");

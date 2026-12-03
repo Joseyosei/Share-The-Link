@@ -36,6 +36,10 @@
   ],
   "rewrites": [
     {
+      "source": "/api/mcp",
+      "destination": "/api/ai-page-builder?__stl_connector=1"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api/$1"
     },

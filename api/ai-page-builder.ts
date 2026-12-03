@@ -7,6 +7,11 @@ import { isRateLimited, getClientIp, tooManyRequests } from "./_lib/rate-limit.j
 import { sanitize, badRequest } from "./_lib/validate.js";
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
+  // Reuse this Vercel function so the connector does not add a 13th function.
+  if (req.query.__stl_connector === "1" || req.url?.split("?")[0] === "/api/mcp") {
+    const { handleAiConnector } = await import("./_lib/ai-connector.js");
+    return handleAiConnector(req, res);
+  }
   if (handleCors(req, res)) return;
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
 
