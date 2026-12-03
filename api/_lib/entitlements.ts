@@ -1,3 +1,4 @@
+import { hasComplimentaryAdminAccess } from "./admin-dashboard-access.js";
 import { verifiedSubscriptionTier,subscriptionStripeKey } from "./subscription-safety.js";
 import Stripe from "stripe";
 import { createClient } from "@supabase/supabase-js";
@@ -39,6 +40,19 @@ export async function resolvePlan(userId:string, email?:string){
  }
  return {tier:"free" as PlanTier,subscription:null,customerId:owned[0]?.id||null};
 }
+export const hasAdminDashboardGrant = (verifiedUserId: string) =>
+ hasComplimentaryAdminAccess(verifiedUserId, process.env.STL_COMPLIMENTARY_ADMIN_USER_ID, async userId => {
+   const { data, error } = await entitlementDb().from("admin_users")
+     .select("role").eq("user_id", userId).maybeSingle();
+   if (error) throw error;
+   return data?.role ?? null;
+ });
+
+export async function resolveFeaturePlan(verifiedUserId: string, email?: string): Promise<{tier:PlanTier}> {
+ if (await hasAdminDashboardGrant(verifiedUserId)) return {tier:"business"};
+ return resolvePlan(verifiedUserId, email);
+}
+
 export async function usageSnapshot(userId:string,tier:PlanTier){
  const db=entitlementDb();
  const {data,error}=await db.rpc("plan_usage_snapshot",{p_user:userId,p_tier:tier});

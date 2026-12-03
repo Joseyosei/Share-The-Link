@@ -1,5 +1,5 @@
 import { providerConfig } from "./_lib/creator-ai-provider.js";
-import { resolvePlan,consumeBuilder } from "./_lib/entitlements.js";
+import { resolveFeaturePlan,consumeBuilder } from "./_lib/entitlements.js";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { handleCors } from "./_lib/cors.js";
 import { verifyAuth, unauthorized } from "./_lib/auth.js";
@@ -40,7 +40,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     // Reserve allowance before generating; no user-controlled server-side URL fetch.
     try{
-      const {tier}=await resolvePlan(auth.userId,auth.email);
+      const {tier}=await resolveFeaturePlan(auth.userId,auth.email);
       if(!await consumeBuilder(auth.userId,tier))return res.status(429).json({error:"Monthly AI builder allowance reached. Compare plans."});
     }catch(error){return res.status(503).json({error:"AI allowance verification unavailable."});}
     const fullDescription=businessDescription+(typeof websiteUrl==="string"?"\nWebsite URL (not fetched): "+websiteUrl.slice(0,500):"");

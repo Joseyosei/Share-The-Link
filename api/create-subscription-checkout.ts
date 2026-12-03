@@ -1,6 +1,6 @@
 import { billingMode,verifiedMonthlyPrice,checkoutReadiness,subscriptionStripeKey } from "./_lib/subscription-safety.js";
 import { recordFounderEvent } from "./_lib/founder-events.js";
-import { resolvePlan } from "./_lib/entitlements.js";
+import { hasAdminDashboardGrant, resolvePlan } from "./_lib/entitlements.js";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import Stripe from "stripe";
 import { handleCors } from "./_lib/cors.js";
@@ -40,6 +40,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const email = auth.email;
     if (!email) return badRequest(res, "Account email required");
     const userId = auth.userId;
+    if (await hasAdminDashboardGrant(userId)) return res.status(409).json({error:"This account already has complimentary Pro and Business access."});
 
     const tierConfig = PRICING_PLANS.find(plan => plan.id === tier);
     if (!tierConfig || tierConfig.monthlyPrice <= 0) return badRequest(res, "Invalid paid plan");

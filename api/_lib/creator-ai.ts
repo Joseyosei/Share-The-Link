@@ -5,7 +5,7 @@ import type { VercelRequest,VercelResponse } from "@vercel/node";
 import { verifyAuth,unauthorized } from "./auth.js";
 import { handleCors } from "./cors.js";
 import { getClientIp,isRateLimited,tooManyRequests } from "./rate-limit.js";
-import { entitlementDb,resolvePlan,consumeBuilder,usageSnapshot } from "./entitlements.js";
+import { entitlementDb,resolveFeaturePlan,consumeBuilder,usageSnapshot } from "./entitlements.js";
 import { validateCreatorInput,growthTips,type CreatorMetrics } from "../../src/lib/creator-ai.js";
 import { generateCreatorResult,providerConfig } from "./creator-ai-provider.js";
 export async function creatorMetrics(userId:string):Promise<CreatorMetrics>{
@@ -31,7 +31,7 @@ export default async function creatorHandler(req:VercelRequest,res:VercelRespons
  if(!legacy&&body.expectedUserId!==auth.userId)return res.status(403).json({error:"Account changed. Reload the assistant."});
  try{
   if(!legacy&&body.action==="status"){
-   let usage=null;try{const {tier}=await resolvePlan(auth.userId,auth.email);usage=await usageSnapshot(auth.userId,tier);}catch{}
+   let usage=null;try{const {tier}=await resolveFeaturePlan(auth.userId,auth.email);usage=await usageSnapshot(auth.userId,tier);}catch{}
    return res.json({usage,enabled:process.env.CREATOR_AI_ENABLED==="true"&&!!providerConfig(),localEnabled:localEnabled(auth.userId)});
   }
   if(!legacy&&body.action==="metrics"){
@@ -54,7 +54,7 @@ export default async function creatorHandler(req:VercelRequest,res:VercelRespons
   const local=!legacy&&body.engine==="local";
   if(local&&(!localEnabled(auth.userId)||body.localConsent!==true))return res.status(403).json({error:"Local pilot is unavailable or consent missing."});
   if(!local&&(process.env.CREATOR_AI_ENABLED!=="true"||!providerConfig()))return res.status(503).json({error:"AI generation is not enabled yet. Account metrics remain available."});
-  const {tier}=await resolvePlan(auth.userId,auth.email);
+  const {tier}=await resolveFeaturePlan(auth.userId,auth.email);
   // Only aggregate own-account data; no emails, tokens, customer details, raw events or URLs.
   const metrics=input.includeMetrics?await creatorMetrics(auth.userId):null;
   // Reserve once, atomically, before the only model call. Fail closed on missing quota schema.

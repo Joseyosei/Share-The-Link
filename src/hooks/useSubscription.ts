@@ -10,6 +10,9 @@ export interface SubscriptionData {
   subscribed: boolean;
   tier: SubscriptionTier;
   planName: string;
+  complimentary?: boolean;
+  billingTier?: SubscriptionTier;
+  billingUnavailable?: boolean;
   subscriptionId?: string;
   status?: string;
   currentPeriodStart?: string;
@@ -60,6 +63,9 @@ export function useSubscription() {
         subscribed: data.subscribed || false,
         tier: (Object.prototype.hasOwnProperty.call(TIER_LIMITS, data.tier) ? data.tier : "free") as SubscriptionTier,
         planName: data.planName || "Free",
+        complimentary: data.complimentary === true,
+        billingTier: Object.prototype.hasOwnProperty.call(TIER_LIMITS, data.billingTier) ? data.billingTier : undefined,
+        billingUnavailable: data.billingUnavailable === true,
         subscriptionId: data.subscriptionId,
         status: data.status,
         currentPeriodStart: data.currentPeriodStart,

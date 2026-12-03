@@ -190,9 +190,9 @@ export const Sidebar = () => {
               <>
                 <div className="flex items-center gap-1.5">
                   <p className="font-medium truncate">{displayName}</p>
-                  {subscription?.subscribed && (
+                  {(subscription?.subscribed || subscription?.complimentary) && (
                     <Badge className="bg-gradient-to-r from-amber-500 to-orange-500 text-white text-[9px] px-1.5 py-0 border-0">
-                      {subscription.tier?.toUpperCase() || "PRO"}
+                      {subscription.complimentary ? "ADMIN ACCESS" : subscription.tier.toUpperCase()}
                     </Badge>
                   )}
                 </div>
