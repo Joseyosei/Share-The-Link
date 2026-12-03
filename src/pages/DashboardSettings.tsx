@@ -1,3 +1,4 @@
+import { parseProfileMusic } from "@/lib/social-media";
 import { useState, useEffect } from "react";
 import { ArrowLeft, User, Lock, Trash2, Camera, Github, Globe, Linkedin, CreditCard, AlertTriangle, CheckCircle, XCircle, ExternalLink, Music } from "lucide-react";
 import { XIcon } from "@/components/icons/XIcon";
@@ -139,7 +140,9 @@ const DashboardSettings = () => {
         filteredSocials.intro_video_url = introVideoUrl.trim();
       }
       if (spotifyTrackUrl.trim()) {
-        filteredSocials.spotify_track_url = spotifyTrackUrl.trim();
+        const music = parseProfileMusic(spotifyTrackUrl);
+        if (!music) throw new Error("Enter a supported public Spotify or YouTube music URL.");
+        filteredSocials.spotify_track_url = music.url;
       }
       if (timezone) {
         filteredSocials.timezone = timezone;
@@ -554,7 +557,7 @@ const DashboardSettings = () => {
                   onChange={(e) => setSpotifyTrackUrl(e.target.value)}
                   className="w-full px-4 py-3 rounded-xl border-2 border-border bg-background/80 backdrop-blur-sm focus:outline-none focus:ring-2 focus:ring-green-500 transition-all text-sm"
                 />
-                {spotifyTrackUrl && !spotifyTrackUrl.match(/open\.spotify\.com\/(track|album|playlist)\/[a-zA-Z0-9]+/) && !spotifyTrackUrl.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/|playlist\?list=)|youtu\.be\/)/) && (
+                {spotifyTrackUrl.trim() && !parseProfileMusic(spotifyTrackUrl) && (
                   <p className="text-destructive text-xs mt-1">Please enter a valid Spotify or YouTube URL</p>
                 )}
               </div>

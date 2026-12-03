@@ -1,5 +1,5 @@
 import {describe,it,expect} from "vitest";
-import {parseSocialMedia,collectSocialMedia} from "../src/lib/social-media";
+import {parseSocialMedia,collectSocialMedia,parseProfileMusic} from "../src/lib/social-media";
 import {readWebsiteResponse} from "../src/lib/website-response";
 import {readFileSync} from "node:fs";
 const read=(p:string)=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
@@ -61,5 +61,28 @@ describe("public profile gallery",()=>{
   expect(c.headers[1].headers[1].value).toContain("frame-ancestors 'self'; sandbox allow-scripts");
   expect(c.headers[1].headers[1].value).not.toContain("allow-same-origin");
   expect(new RegExp(`^${c.rewrites.at(-1).source}$`).test("/embeds/x-post.html")).toBe(false);
+ });
+});
+
+describe("LinkedIn posts and profile music", () => {
+ it("normalizes LinkedIn post links and explicit embed URNs", () => {
+  expect(parseSocialMedia("https://www.linkedin.com/posts/creator_hackathon-ugcPost-7520356324459597824-R14p/?utm_source=share")?.embed)
+    .toBe("https://www.linkedin.com/embed/feed/update/urn:li:ugcPost:7520356324459597824");
+  expect(parseSocialMedia("https://www.linkedin.com/posts/creator_certification-7512911184996696064-HVlL/")?.embed)
+    .toBe("https://www.linkedin.com/embed/feed/update/urn:li:share:7512911184996696064");
+  expect(parseSocialMedia("https://www.linkedin.com/feed/update/urn%3Ali%3Aactivity%3A7520356324459597824/")?.key)
+    .toBe("li:7520356324459597824");
+  for (const url of ["https://lnkd.in/p/example", "https://linkedin.com.evil.test/feed/update/urn:li:share:7512911184996696064", "https://www.linkedin.com/in/creator"]) {
+    expect(parseSocialMedia(url)).toBeNull();
+  }
+ });
+ it("supports YouTube videos and playlists through a visible player without scripting the provider", () => {
+  expect(parseProfileMusic("https://youtu.be/cI4ryatVkKw?si=abc")?.embed).toBe("https://www.youtube.com/embed/cI4ryatVkKw");
+  expect(parseProfileMusic("https://youtube.com/playlist?foo=bar&list=PL1234567890ABCD")?.kind).toBe("playlist");
+  expect(parseProfileMusic("https://vimeo.com/76979871")).toBeNull();
+  const player=read("src/components/profile/ProfileMusicPlayer.tsx");
+  expect(player).not.toContain("iframe_api");
+  expect(player).toContain("min-h-[200px]");
+  expect(player).toContain("referrerPolicy");
  });
 });

@@ -1,7 +1,7 @@
 import { collectSocialMedia } from "@/lib/social-media";
 import { SocialMediaGallery } from "@/components/profile/SocialMediaGallery";
 import { useParams, Link } from "react-router-dom";
-import { User, Share2, ExternalLink, Loader2, Github, Globe, Linkedin, Music, ChevronLeft, ChevronRight, QrCode, Calendar, Video, ArrowRight, Sun, Moon, ChevronDown, ShoppingBag, Image as ImageIcon, Eye, MapPin, ClipboardList } from "lucide-react";
+import { User, Share2, ExternalLink, Loader2, Github, Globe, Linkedin, Music, ChevronLeft, ChevronRight, QrCode, Calendar, Video, ArrowRight, ChevronDown, ShoppingBag, Image as ImageIcon, Eye, MapPin, ClipboardList } from "lucide-react";
 import { XIcon } from "@/components/icons/XIcon";
 import { InstagramIcon } from "@/components/icons/InstagramIcon";
 import { YouTubeIcon } from "@/components/icons/YouTubeIcon";
@@ -341,7 +341,7 @@ const ProfilePage = ({ username }: { username?: string }) => {
   const [products, setProducts] = useState<ProductData[]>([]);
   const [introVideoUrl, setIntroVideoUrl] = useState<string | null>(null);
   const [spotifyTrackUrl, setSpotifyTrackUrl] = useState<string | null>(null);
-  const [viewerDarkMode, setViewerDarkMode] = useState<boolean | null>(null); // null = use theme default
+  const [viewerTheme, setViewerTheme] = useState<"original" | "light" | "dark">("original");
   const [tipSettings, setTipSettings] = useState<{ is_enabled: boolean; suggested_amounts: number[]; custom_message: string; currency: string } | null>(null);
   const [creatorTimezone, setCreatorTimezone] = useState<string | null>(null);
   const [profileViews, setProfileViews] = useState<number | null>(null);
@@ -633,15 +633,11 @@ const ProfilePage = ({ username }: { username?: string }) => {
   const darkOverride = { id: "dark-override", name: "Dark", background: "bg-gray-950", buttonStyle: "bg-white", textColor: "text-white" };
   const lightOverride = { id: "light-override", name: "Light", background: "bg-white", buttonStyle: "bg-gray-900", textColor: "text-gray-900" };
 
-  // Detect if creator's theme is "dark" (dark background)
-  const isDarkTheme = /bg-(black|gray-9|slate-9|slate-8|zinc-9|neutral-9|indigo-9|purple-9|blue-9|red-9|rose-9|emerald-7|green-9|stone-[6-9])/.test(creatorTheme.background) || creatorTheme.background.includes("950");
-
-  // Compute current theme: null = creator default, true = dark, false = light
-  const currentTheme = viewerDarkMode === null
-    ? creatorTheme
-    : viewerDarkMode
-      ? darkOverride
-      : lightOverride;
+  const usesCreatorTheme = viewerTheme === "original";
+  const currentTheme = usesCreatorTheme ? creatorTheme : viewerTheme === "dark" ? darkOverride : lightOverride;
+  const lightChrome = viewerTheme === "light";
+  const controlSurface = lightChrome ? "bg-slate-200 hover:bg-slate-300 text-slate-900" : "bg-slate-950/90 hover:bg-slate-800 text-white";
+  const pageSurface = lightChrome ? "bg-slate-50 border-slate-200" : "bg-white/5 border-white/10";
 
   // -- ALL HOOKS MUST BE ABOVE CONDITIONAL RETURNS --
 
@@ -796,7 +792,7 @@ const ProfilePage = ({ username }: { username?: string }) => {
   };
 
   // Custom appearance helpers
-  const ca = customAppearance;
+  const ca = usesCreatorTheme ? customAppearance : { fontFamily: customAppearance.fontFamily };
   const hasCustomWallpaper = ca.wallpaperType && ca.wallpaperType !== "none";
   const isAnimated = ca.wallpaperType === "animated";
   const effectiveBackground = hasCustomWallpaper
@@ -867,7 +863,7 @@ const ProfilePage = ({ username }: { username?: string }) => {
           <h1 className={`text-2xl font-bold ${currentTheme.textColor} mb-1 text-balance text-center animate-[fadeInUp_0.5s_ease-out_0.1s_both]`} style={titleInlineStyle}>
             {profile?.full_name || username}
           </h1>
-          <p className={`${currentTheme.textColor} opacity-70 mb-2 animate-[fadeInUp_0.5s_ease-out_0.2s_both]`} style={fontStyle}>@{username}</p>
+          <p className={`${currentTheme.textColor} ${usesCreatorTheme ? "opacity-70" : ""} mb-2 animate-[fadeInUp_0.5s_ease-out_0.2s_both]`} style={fontStyle}>@{username}</p>
 
           {/* Verified Badge & Social Proof */}
           <VerifiedBadge
@@ -882,7 +878,7 @@ const ProfilePage = ({ username }: { username?: string }) => {
 
           {/* Location & Views row */}
           {(creatorLocation || profileViews !== null) && (
-            <div className={`flex items-center gap-3 mb-2 text-xs ${currentTheme.textColor} opacity-60 animate-[fadeInUp_0.5s_ease-out_0.25s_both]`}>
+            <div className={`flex items-center gap-3 mb-2 text-xs ${currentTheme.textColor} ${usesCreatorTheme ? "opacity-60" : ""} animate-[fadeInUp_0.5s_ease-out_0.25s_both]`}>
               {creatorLocation && (
                 <span className="flex items-center gap-1">
                   <MapPin className="w-3 h-3" />
@@ -899,7 +895,7 @@ const ProfilePage = ({ username }: { username?: string }) => {
           )}
 
           {profile?.bio && (
-            <p className={`${currentTheme.textColor} opacity-90 max-w-xs text-center mb-4 text-pretty leading-relaxed animate-[fadeInUp_0.5s_ease-out_0.3s_both]`} style={bioInlineStyle}>
+            <p className={`${currentTheme.textColor} ${usesCreatorTheme ? "opacity-90" : ""} max-w-xs text-center mb-4 text-pretty leading-relaxed animate-[fadeInUp_0.5s_ease-out_0.3s_both]`} style={bioInlineStyle}>
               {profile.bio}
             </p>
           )}
@@ -1017,7 +1013,7 @@ const ProfilePage = ({ username }: { username?: string }) => {
           )}
           
           {/* Page turn hint */}
-          <div className={`mt-auto pt-4 ${currentTheme.textColor} opacity-40 text-xs flex items-center gap-1`}>
+          <div className={`mt-auto pt-4 ${currentTheme.textColor} ${usesCreatorTheme ? "opacity-40" : ""} text-xs flex items-center gap-1`}>
             Swipe or tap arrow to flip
             <ChevronRight className="w-3 h-3" />
           </div>
@@ -1055,7 +1051,7 @@ const ProfilePage = ({ username }: { username?: string }) => {
               fgColor="#000000"
             />
           </div>
-          <p className={`${currentTheme.textColor} opacity-50 text-xs mb-2`}>
+          <p className={`${currentTheme.textColor} ${usesCreatorTheme ? "opacity-50" : ""} text-xs mb-2`}>
             @{username}
           </p>
           <button
@@ -1067,7 +1063,7 @@ const ProfilePage = ({ username }: { username?: string }) => {
           </button>
           <Link
             to="/"
-            className={`mt-auto pt-4 text-xs ${currentTheme.textColor} opacity-30 hover:opacity-50 transition-colors`}
+            className={`mt-auto pt-4 text-xs ${currentTheme.textColor} ${usesCreatorTheme ? "opacity-30 hover:opacity-50" : ""} transition-colors`}
           >
             Powered by Share The Link
           </Link>
@@ -1145,7 +1141,7 @@ const ProfilePage = ({ username }: { username?: string }) => {
     if (pageIndex === totalPages - 2) {
       return (
         <div className="flex flex-col items-center justify-center h-full px-6 py-8">
-          <EmailCollector username={username || ""} creatorId={creatorId || undefined} textColor={currentTheme.textColor} isDark={viewerDarkMode === null ? isDarkTheme : viewerDarkMode} />
+          <EmailCollector username={username || ""} creatorId={creatorId || undefined} textColor={currentTheme.textColor} isDark={viewerTheme === "dark" || (usesCreatorTheme && !/text-(?:black|(?:gray|slate|zinc|neutral|stone)-[789])/.test(creatorTheme.textColor))} />
         </div>
       );
     }
@@ -1178,11 +1174,11 @@ const ProfilePage = ({ username }: { username?: string }) => {
                   <div className="flex-1 min-w-0">
                     <h3 className={`font-semibold text-sm ${currentTheme.textColor} truncate`}>{form.title}</h3>
                     {form.description && (
-                      <p className={`text-xs ${currentTheme.textColor} opacity-60 mt-1 line-clamp-2`}>{form.description}</p>
+                      <p className={`text-xs ${currentTheme.textColor} ${usesCreatorTheme ? "opacity-60" : ""} mt-1 line-clamp-2`}>{form.description}</p>
                     )}
-                    <span className={`text-[10px] ${currentTheme.textColor} opacity-50 mt-1 inline-block`}>{form.category}</span>
+                    <span className={`text-[10px] ${currentTheme.textColor} ${usesCreatorTheme ? "opacity-50" : ""} mt-1 inline-block`}>{form.category}</span>
                   </div>
-                  <ArrowRight className={`w-4 h-4 ${currentTheme.textColor} opacity-40 group-hover:opacity-80 transition-opacity shrink-0 ml-2`} />
+                  <ArrowRight className={`w-4 h-4 ${currentTheme.textColor} ${usesCreatorTheme ? "opacity-40" : ""} group-hover:opacity-80 transition-opacity shrink-0 ml-2`} />
                 </div>
               </a>
             ))}
@@ -1225,7 +1221,7 @@ const ProfilePage = ({ username }: { username?: string }) => {
 
     return (
       <div className="flex flex-col h-full px-6 py-8">
-        <p className={`text-xs ${currentTheme.textColor} opacity-40 mb-4 text-center`}>
+        <p className={`text-xs ${currentTheme.textColor} ${usesCreatorTheme ? "opacity-40" : ""} mb-4 text-center`}>
           Links {linkPageIdx * LINKS_PER_PAGE + 1}-{Math.min((linkPageIdx + 1) * LINKS_PER_PAGE, visibleLinks.length)} of {visibleLinks.length}
         </p>
         <div className="flex-1 flex flex-col gap-3 justify-center">
@@ -1280,7 +1276,7 @@ const ProfilePage = ({ username }: { username?: string }) => {
               </>
             )
           ) : (
-            <div className={`text-center ${currentTheme.textColor} opacity-50 py-8`}>No links yet</div>
+            <div className={`text-center ${currentTheme.textColor} ${usesCreatorTheme ? "opacity-50" : ""} py-8`}>No links yet</div>
           )}
         </div>
       </div>
@@ -1294,7 +1290,7 @@ const ProfilePage = ({ username }: { username?: string }) => {
   };
 
   return (
-    <div className={`min-h-screen ${effectiveBackground} ${animationClass} flex flex-col items-center justify-center py-8 px-4`} style={bgInlineStyle}>
+    <div className={`min-h-screen ${effectiveBackground} ${animationClass} flex flex-col items-center justify-center py-8 px-4 ${spotifyTrackUrl ? "pb-24" : ""}`} style={bgInlineStyle}>
       {/* Top-left logo */}
       <Link to="/" className="fixed top-4 left-4 z-10 opacity-60 hover:opacity-100 transition-opacity">
         <Logo textClassName={`${currentTheme.textColor} text-sm`} />
@@ -1302,25 +1298,21 @@ const ProfilePage = ({ username }: { username?: string }) => {
 
       {/* Top-right controls */}
       <div className="fixed top-4 right-4 z-10 flex items-center gap-2">
-        {/* Dark/Light mode toggle */}
-        <button
-          onClick={() => {
-            const isCurrentlyDark = viewerDarkMode === null ? isDarkTheme : viewerDarkMode;
-            setViewerDarkMode(!isCurrentlyDark);
+        <label className="sr-only" htmlFor="profile-view-theme">Profile appearance</label>
+        <select id="profile-view-theme" value={viewerTheme}
+          onChange={event => {
+            const value = event.target.value;
+            if (value === "original" || value === "dark" || value === "light") setViewerTheme(value);
           }}
-          className={`p-3 rounded-full backdrop-blur-lg hover:opacity-80 transition-all ${currentTheme.textColor} bg-white/10`}
-          aria-label="Toggle dark/light mode"
-        >
-          {(viewerDarkMode === null ? isDarkTheme : viewerDarkMode) ? (
-            <Sun className="w-5 h-5" />
-          ) : (
-            <Moon className="w-5 h-5" />
-          )}
-        </button>
+          className={`min-h-11 rounded-full px-2.5 text-sm font-medium focus-visible:outline focus-visible:outline-2 ${controlSurface}`}>
+          <option value="original">Original</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
         {/* Share Button */}
         <button
           onClick={handleShare}
-          className={`p-3 rounded-full backdrop-blur-lg hover:opacity-80 transition-colors ${currentTheme.textColor} bg-white/10`}
+          className={`p-3 rounded-full transition-colors ${controlSurface}`}
           aria-label="Share profile"
         >
           <Share2 className="w-5 h-5" />
@@ -1335,7 +1327,7 @@ const ProfilePage = ({ username }: { username?: string }) => {
       >
         {/* The "book" page */}
         <div
-          className={`relative w-full bg-white/5 backdrop-blur-xl rounded-3xl border border-white/10 shadow-2xl overflow-hidden min-h-[520px] flex flex-col ${getFlipClass()}`}
+          className={`relative w-full ${pageSurface} backdrop-blur-xl rounded-3xl border shadow-2xl overflow-hidden min-h-[520px] flex flex-col ${getFlipClass()}`}
         >
           {renderPage(currentPage)}
         </div>
@@ -1348,7 +1340,7 @@ const ProfilePage = ({ username }: { username?: string }) => {
             className={`p-3 rounded-full backdrop-blur-sm transition-all ${
               currentPage === 0
                 ? "opacity-0 cursor-default"
-                : `bg-white/10 hover:bg-white/20 ${currentTheme.textColor}`
+                : `${controlSurface}`
             }`}
             aria-label="Previous page"
           >
@@ -1373,10 +1365,11 @@ const ProfilePage = ({ username }: { username?: string }) => {
                 }}
                 className={`rounded-full transition-all duration-300 ${
                   i === currentPage
-                    ? `w-6 h-2.5 bg-white/80`
-                    : `w-2.5 h-2.5 bg-white/30 hover:bg-white/50`
+                    ? `w-6 h-2.5 ${lightChrome ? "bg-slate-800" : "bg-white/80"}`
+                    : `w-2.5 h-2.5 ${lightChrome ? "bg-slate-500 hover:bg-slate-700" : "bg-white/50 hover:bg-white/75"}`
                 }`}
                 aria-label={`Go to page ${i + 1}`}
+                aria-current={i === currentPage ? "page" : undefined}
               />
             ))}
           </div>
@@ -1387,7 +1380,7 @@ const ProfilePage = ({ username }: { username?: string }) => {
             className={`p-3 rounded-full backdrop-blur-sm transition-all ${
               currentPage === totalPages - 1
                 ? "opacity-0 cursor-default"
-                : `bg-white/10 hover:bg-white/20 ${currentTheme.textColor}`
+                : `${controlSurface}`
             }`}
             aria-label="Next page"
           >
@@ -1413,7 +1406,7 @@ const ProfilePage = ({ username }: { username?: string }) => {
 
       {/* Spotify music player */}
       {spotifyTrackUrl && (
-        <ProfileMusicPlayer spotifyUrl={spotifyTrackUrl} />
+        <ProfileMusicPlayer key={spotifyTrackUrl} musicUrl={spotifyTrackUrl} />
       )}
 
       {/* Flipbook CSS animations */}

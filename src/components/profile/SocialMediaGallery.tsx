@@ -12,6 +12,7 @@ const platformBackground: Record<SocialPlatform, string> = {
   X: "from-slate-900 to-slate-700",
   Vimeo: "from-sky-800 to-sky-600",
   Spotify: "from-emerald-950 to-emerald-700",
+  LinkedIn: "from-blue-950 to-blue-700",
 };
 
 function OriginalLink({ item }: { item: SocialMedia }) {
@@ -94,7 +95,7 @@ export function SocialMediaGallery({
 
   const items = mergeMedia(collectSocialMedia(links), synced);
   if (!items.length) return showEmpty ? <p className="text-sm opacity-70">
-    Add a public post URL in Dashboard → Links. Instagram, YouTube, TikTok, X, Vimeo and Spotify are supported.
+    Add a public post URL in Dashboard → Links. Instagram, YouTube, TikTok, X, Vimeo, Spotify and LinkedIn are supported.
   </p> : null;
 
   const platforms = ["All", ...new Set(items.map(i => i.platform))];

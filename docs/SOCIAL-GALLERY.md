@@ -2,7 +2,7 @@
 
 In Dashboard → Links → Add a social post, paste a full public post URL, enter a title, optionally add an HTTPS cover image URL, then choose **Publish to public profile**. The post is an ordinary link as well as a tile in **Featured content**. Use its existing visibility control to hide a manually added post. Edit its title, cover, or schedule from Links. Use a cover you own or have permission to use; the link must point to an image visitors can access.
 
-Supported URLs: Instagram posts and Reels; YouTube videos, Shorts, live-video links, playlists and channel ID uploads; full TikTok post URLs; X post URLs; public Vimeo video IDs; Spotify tracks, episodes, albums, shows and playlists. Short TikTok URLs, private or restricted posts and arbitrary embed code are not supported. The original post remains accessible through the tile’s fallback link, subject to provider restrictions.
+Supported URLs: Instagram posts and Reels; YouTube videos, Shorts, live-video links, playlists and channel ID uploads; full TikTok post URLs; X post URLs; public Vimeo video IDs; full public LinkedIn post URLs (not lnkd.in short links); Spotify tracks, episodes, albums, shows and playlists. Short TikTok URLs, private or restricted posts and arbitrary embed code are not supported. The original post remains accessible through the tile’s fallback link, subject to provider restrictions.
 
 Player requests are opt-in per tile. Cover images can load independently so the gallery can show previews. The X widget is isolated in a sandbox and receives only a validated numeric public post ID. If the inline widget script changes, update its SHA-256 in the wrapper document and the matching Vercel header. Do not add the widget script to the site-wide policy.
 

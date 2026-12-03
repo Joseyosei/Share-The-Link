@@ -53,8 +53,8 @@ export function AddSocialPost({ onPublish, links }: {
   return <details className="mb-4 rounded-xl border bg-card p-4">
     <summary className="cursor-pointer font-semibold"><Film className="mr-2 inline size-4" aria-hidden />Add a social post</summary>
     <p className="mt-2 text-sm text-muted-foreground">
-      Paste a public Instagram, YouTube, TikTok, X, Vimeo or Spotify URL to add a tile to Featured content on your public profile.
-      Use the full post URL. No account connection is needed for manually added posts.
+      Paste a public Instagram, YouTube, TikTok, X, Vimeo, Spotify or LinkedIn URL to add a tile to Featured content on your public profile.
+      For LinkedIn, use the full linkedin.com post URL, not a lnkd.in short link. No account connection is needed for manually added posts.
     </p>
     <form onSubmit={publish} className="mt-4 space-y-3">
       <fieldset disabled={pending} className="space-y-3">

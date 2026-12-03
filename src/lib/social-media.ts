@@ -1,4 +1,4 @@
-export type SocialPlatform = "Instagram" | "TikTok" | "YouTube" | "X" | "Vimeo" | "Spotify";
+export type SocialPlatform = "Instagram" | "TikTok" | "YouTube" | "X" | "Vimeo" | "Spotify" | "LinkedIn";
 export type SocialMedia = {
   platform: SocialPlatform;
   key: string;
@@ -51,6 +51,18 @@ export function parseSocialMedia(input: unknown, title = ""): SocialMedia | null
       parts.length === 3 && /^[A-Za-z0-9_]{1,15}$/.test(first || "") && second === "status" ? third : null;
     if (id && xId.test(id)) return { platform: "X", key: "x:" + id, url: "https://x.com/i/web/status/" + id, embed: "/embeds/x-post.html?id=" + id, kind: "post", title: title || "X post" };
   }
+  if (["linkedin.com", "www.linkedin.com"].includes(host)) {
+    const direct = u.pathname.match(/^\/(?:embed\/)?feed\/update\/urn(?::|%3a)li(?::|%3a)(ugcPost|share|activity)(?::|%3a)([1-9]\d{14,21})\/?$/i);
+    const post = u.pathname.match(/^\/posts\/([A-Za-z0-9_-]+?)-(?:(ugcPost|share|activity)-)?([1-9]\d{14,21})-[A-Za-z0-9_-]{2,12}\/?$/);
+    if (direct || post) {
+      const type = direct?.[1] ?? post?.[2] ?? "share";
+      const id = direct?.[2] ?? post?.[3];
+      const urn = "urn:li:" + (type.toLowerCase() === "ugcpost" ? "ugcPost" : type.toLowerCase()) + ":" + id;
+      return { platform: "LinkedIn", key: "li:" + id,
+        url: post ? "https://www.linkedin.com" + u.pathname : "https://www.linkedin.com/feed/update/" + urn + "/",
+        embed: "https://www.linkedin.com/embed/feed/update/" + urn, kind: "post", title: title || "LinkedIn post" };
+    }
+  }
   if (["vimeo.com", "www.vimeo.com", "player.vimeo.com"].includes(host)) {
     const id = host === "player.vimeo.com" && first === "video" && parts.length === 2 ? second
       : host !== "player.vimeo.com" && parts.length === 1 ? first : null;
@@ -61,6 +73,11 @@ export function parseSocialMedia(input: unknown, title = ""): SocialMedia | null
     return { platform: "Spotify", key: "sp:" + path, url: "https://open.spotify.com/" + path, embed: "https://open.spotify.com/embed/" + path, kind: first === "playlist" ? "playlist" : "audio", title: title || "Spotify " + first };
   }
   return null;
+}
+
+export function parseProfileMusic(input: unknown) {
+  const media = parseSocialMedia(input);
+  return media?.platform === "YouTube" || media?.platform === "Spotify" ? media : null;
 }
 
 type MediaLink = {
