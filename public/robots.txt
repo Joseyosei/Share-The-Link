@@ -1,2 +1,22 @@
+User-agent: Googlebot
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
+User-agent: Applebot
+Allow: /
+
+User-agent: Twitterbot
+Allow: /
+
+User-agent: facebookexternalhit
+Allow: /
+
 User-agent: *
-Disallow: /
+Allow: /
+Disallow: /dashboard
+Disallow: /admin
+Disallow: /api/
+
+Sitemap: https://sharethelink.app/sitemap.xml
