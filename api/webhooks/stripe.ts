@@ -1,3 +1,4 @@
+import { billingMode,invoiceSubscription,verifiedSubscriptionTier,subscriptionOwner } from "../_lib/subscription-safety.js";
 import { identifyPaidTier } from "../../src/lib/plan-policy.js";
 import { recordFounderEvent } from "../_lib/founder-events.js";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
@@ -17,7 +18,7 @@ const supabaseAdmin = createClient(
 );
 
 function detectTierFromSubscription(subscription: Stripe.Subscription) {
-  return identifyPaidTier(subscription.items.data[0]?.price.id||"",subscription.metadata.tier);
+  return verifiedSubscriptionTier(subscription);
 }
 
 export const config = { api: { bodyParser: false } };
@@ -33,10 +34,7 @@ async function buffer(readable: any): Promise<Buffer> {
 async function findSupabaseUserId(customer: any, metadata?: Record<string,string>): Promise<string|null> {
   if(!customer)return null;
   const cust=typeof customer==="string"?await stripe.customers.retrieve(customer):customer;
-  if(cust.deleted)return null;
-  const userId=cust.metadata?.supabase_user_id;
-  if(!userId||(metadata?.supabase_user_id&&metadata.supabase_user_id!==userId))return null;
-  return userId;
+  return subscriptionOwner(cust,{metadata:metadata||{}} as Stripe.Subscription);
 }
 
 async function upsertSubscription(userId: string, subscription: any, tier: string) {
@@ -51,6 +49,14 @@ async function upsertSubscription(userId: string, subscription: any, tier: strin
     ? new Date(rawPeriodEnd * 1000).toISOString()
     : new Date().toISOString();
 
+  // Do not overwrite a newer active subscription with an old canceled/incomplete event.
+  const existing=await supabaseAdmin.from("user_subscriptions").select("stripe_subscription_id,status").eq("user_id",userId).maybeSingle();
+  if(existing.error)throw existing.error;
+  if(existing.data?.stripe_subscription_id&&existing.data.stripe_subscription_id!==subscription.id){
+    if(!["active","trialing"].includes(subscription.status))return;
+    const previous=await stripe.subscriptions.retrieve(existing.data.stripe_subscription_id);
+    if(["active","trialing"].includes(previous.status))throw Error("Multiple active subscriptions require review");
+  }
   const { error } = await supabaseAdmin.from("user_subscriptions").upsert({
     user_id: userId,
     stripe_subscription_id: subscription.id,
@@ -83,17 +89,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   try {
     if(event.account){ await commerceWebhook(event); return res.status(200).json({received:true}); }
+    const mode=billingMode();
+    if(!mode||event.livemode!==(mode==="live"))return res.status(400).json({error:"Billing event mode mismatch"});
     switch (event.type) {
       case "checkout.session.async_payment_succeeded":
       case "checkout.session.completed": {
         const session = event.data.object as any;
-        if (session.mode === "subscription" && session.metadata?.supabase_user_id && session.payment_status === "paid") {
-          try{await recordFounderEvent(session.metadata.supabase_user_id,"checkout_completed",session.id);}catch{console.error("Checkout analytics unavailable");}
+        if (session.mode === "subscription" && session.metadata?.supabase_user_id && ["paid","no_payment_required"].includes(session.payment_status)) {
           if(typeof session.subscription==="string"){
             const sub=await stripe.subscriptions.retrieve(session.subscription);
             const tier=detectTierFromSubscription(sub);
             const owner=await findSupabaseUserId(sub.customer,sub.metadata);
-            if(tier&&owner===session.metadata.supabase_user_id)await upsertSubscription(owner,sub,tier);
+            if(tier&&owner===session.metadata.supabase_user_id&&["active","trialing"].includes(sub.status)){
+              await upsertSubscription(owner,sub,tier);
+              try{await recordFounderEvent(owner,"checkout_completed",session.id);}catch{console.error("Checkout analytics unavailable");}
+            }
           }
         }
         console.log("Checkout completed");
@@ -125,13 +135,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
         break;
       }
-      case "invoice.payment_succeeded": {
-        const invoice = event.data.object as any;
-        console.log("Payment succeeded:", { customer: invoice.customer, amount: invoice.amount_paid });
-        break;
-      }
+      case "invoice.paid":
+      case "invoice.payment_succeeded":
       case "invoice.payment_failed": {
-        // Subscription update event reconciles actual status.
+        const id=invoiceSubscription(event.data.object);
+        if(id){
+          const sub=await stripe.subscriptions.retrieve(id);
+          const tier=detectTierFromSubscription(sub);
+          const userId=await findSupabaseUserId(sub.customer,sub.metadata);
+          if(tier&&userId)await upsertSubscription(userId,sub,tier);
+        }
         break;
       }
       default:
@@ -139,7 +152,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
     return res.status(200).json({ received: true });
   } catch (error: any) {
-    console.error("Webhook handler error:", error);
+    console.error("Webhook handler error",error?.code||"unknown");
     return res.status(500).json({ error: "Webhook handler failed" });
   }
 }

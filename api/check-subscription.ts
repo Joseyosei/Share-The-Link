@@ -1,3 +1,4 @@
+import { billingMode,validCheckoutReturn,verifiedSubscriptionTier } from "./_lib/subscription-safety.js";
 import { resolvePlan,usageSnapshot } from "./_lib/entitlements.js";
 import { PLAN_POLICY,identifyPaidTier } from "../src/lib/plan-policy.js";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
@@ -34,16 +35,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!auth) return unauthorized(res);
 
   const { action } = req.body || {};
+  const mode=billingMode();
+  if(["confirm-checkout","cancel","reactivate","portal"].includes(action)&&!mode)return res.status(503).json({error:"Billing operations are unavailable in this environment."});
 
   if (action === "confirm-checkout") {
     try {
       const { sessionId } = req.body;
       if (typeof sessionId !== "string" || !/^cs_(test|live)_[a-zA-Z0-9]+$/.test(sessionId)) return res.status(400).json({ error: "Invalid session" });
       const session = await stripe.checkout.sessions.retrieve(sessionId);
-      if (session.metadata?.supabase_user_id !== auth.userId || session.mode !== "subscription") return res.status(403).json({ error: "Checkout does not belong to this account" });
-      if (session.status !== "complete" || typeof session.subscription !== "string") return res.status(200).json({ confirmed: false });
+      if (!validCheckoutReturn(session,auth.userId,mode!)) return res.status(403).json({ error: "Checkout does not belong to this account" });
+      if (session.status !== "complete" || !["paid","no_payment_required"].includes(session.payment_status) || typeof session.subscription !== "string") return res.status(200).json({ confirmed: false });
       const sub = await stripe.subscriptions.retrieve(session.subscription);
-      const tier = identifyPaidTier(sub.items.data[0]?.price.id||"",sub.metadata?.tier);
+      const tier = verifiedSubscriptionTier(sub);
       if (!["pro", "business", "enterprise"].includes(tier || "") || sub.metadata?.supabase_user_id !== auth.userId) return res.status(409).json({ error: "Subscription could not be verified" });
       const verified=await resolvePlan(auth.userId,auth.email);
       return res.status(200).json({ confirmed: verified.subscription?.id===sub.id && ["active", "trialing"].includes(sub.status), tier });
@@ -65,9 +68,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const result = await stripe.customers.list({ email, limit: 100 });
       const customers = { data: result.data.filter(c => c.metadata.supabase_user_id === auth.userId).sort((a,b) => Number(b.metadata.supabase_user_id === auth.userId) - Number(a.metadata.supabase_user_id === auth.userId)) };
       if (customers.data.length === 0) return res.status(404).json({ error: "No customer found" });
-      const subs = await stripe.subscriptions.list({ customer: customers.data[0].id, status: "active", limit: 1 });
-      if (subs.data.length === 0) return res.status(404).json({ error: "No active subscription found" });
-      const updated: any = await stripe.subscriptions.update(subs.data[0].id, {
+      const verified=await resolvePlan(auth.userId,auth.email);
+      if(!verified.subscription)return res.status(404).json({error:"No verified active subscription found"});
+      const updated: any = await stripe.subscriptions.update(verified.subscription.id, {
         cancel_at_period_end: action !== "reactivate",
       });
       return res.status(200).json({
@@ -89,9 +92,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const result = await stripe.customers.list({ email, limit: 100 });
       const customers = { data: result.data.filter(c => c.metadata.supabase_user_id === auth.userId).sort((a,b) => Number(b.metadata.supabase_user_id === auth.userId) - Number(a.metadata.supabase_user_id === auth.userId)) };
       if (customers.data.length === 0) return res.status(404).json({ error: "No customer found" });
-      const origin = process.env.APP_URL || "https://sharethelink.app";
+      const origin = mode==="live"?"https://sharethelink.app":process.env.APP_URL || "https://sharethelink.app";
+      const verified=await resolvePlan(auth.userId,auth.email);
+      if(!verified.customerId)return res.status(404).json({error:"No verified billing customer found"});
       const session = await stripe.billingPortal.sessions.create({
-        customer: customers.data[0].id,
+        customer: verified.customerId,
         return_url: `${origin}/dashboard`,
       });
       return res.status(200).json({ url: session.url });

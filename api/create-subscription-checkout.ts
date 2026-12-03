@@ -1,3 +1,4 @@
+import { billingMode,verifiedMonthlyPrice,checkoutReadiness } from "./_lib/subscription-safety.js";
 import { recordFounderEvent } from "./_lib/founder-events.js";
 import { resolvePlan } from "./_lib/entitlements.js";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
@@ -15,6 +16,12 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (handleCors(req, res)) return;
+  res.setHeader("Cache-Control","no-store");
+  if(req.method==="GET"&&req.query?.action==="readiness"){
+    if(isRateLimited("billing-readiness:"+getClientIp(req),5))return tooManyRequests(res);
+    const status=await checkoutReadiness(id=>stripe.prices.retrieve(id));
+    return res.status(status.ready?200:503).json(status);
+  }
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
 
   if (isRateLimited(getClientIp(req), 10)) return tooManyRequests(res);
@@ -23,10 +30,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!auth) return unauthorized(res);
 
   try {
-    const production=process.env.VERCEL_ENV==="production";
-    const live=production&&process.env.STRIPE_SECRET_KEY?.startsWith("sk_live_");
-    const test=!production&&process.env.SUBSCRIPTION_CHECKOUT_ENABLED==="true"&&process.env.STRIPE_SECRET_KEY?.startsWith("sk_test_");
-    if(!live&&!test)return res.status(503).json({error:"Subscription checkout is not enabled in this environment."});
+    const mode=billingMode(),live=mode==="live";
+    if(!mode||(live&&!process.env.STRIPE_WEBHOOK_SECRET))return res.status(503).json({error:"Subscription checkout is not enabled in this environment."});
     const { tier, interval = "monthly" } = req.body || {};
     if (!isOneOf(tier, ["pro", "business"])) return badRequest(res, "Invalid tier");
 
@@ -47,8 +52,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     let lineItem:Stripe.Checkout.SessionCreateParams.LineItem={price_data:{currency:tierConfig.currency.toLowerCase(),product_data:{name:"Share The Link "+tierConfig.name,metadata:{tier}},unit_amount:amount,recurring:{interval:interval==="yearly"?"year":"month"}},quantity:1};
     if(live){
       const price=await stripe.prices.retrieve(tierConfig.stripePriceIds.monthly);
-      const productId=typeof price.product==="string"?price.product:price.product.id;
-      if(!price.active||!price.livemode||price.currency!=="gbp"||price.unit_amount!==amount||price.recurring?.interval!=="month"||price.recurring?.interval_count!==1||productId!==tierConfig.stripeProductId)return res.status(503).json({error:"Subscription price needs verification. No payment was taken."});
+      if(!verifiedMonthlyPrice(price,tier as "pro"|"business"))return res.status(503).json({error:"Subscription price needs verification. No payment was taken."});
       lineItem={price:price.id,quantity:1};
     }
     const current=await resolvePlan(userId,email);
@@ -59,7 +63,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(409).json({ error: "You already have a subscription. Manage it in your account billing settings." });
     }
     const open=await stripe.checkout.sessions.list({customer:customerId,status:"open",limit:100});
-    if(open.data.some(s=>s.mode==="subscription"))return res.status(409).json({error:"An open subscription checkout already exists."});
+    const pending=open.data.find(s=>s.mode==="subscription");
+    if(pending){if(pending.metadata?.supabase_user_id===userId&&pending.metadata?.tier===tier&&pending.metadata?.interval===interval&&pending.url&&pending.livemode===live)return res.json({url:pending.url});return res.status(409).json({error:"An open subscription checkout already exists. Complete it or wait for it to expire before choosing another plan."});}
     const session = await stripe.checkout.sessions.create({
       customer: customerId,
       mode: "subscription",
@@ -67,12 +72,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       subscription_data: { metadata: { supabase_user_id: userId || "", tier } },
       success_url: `${origin}/subscription/success?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${origin}/pricing?subscription=cancelled`,
-      metadata: { supabase_user_id: userId || "", tier },
-    },{idempotencyKey:"stl-subscribe:"+userId+":"+tier+":"+interval+":"+Math.floor(Date.now()/600000)});
+      metadata: { supabase_user_id: userId || "", tier, interval },
+    },{idempotencyKey:"stl-subscribe:"+userId+":"+Math.floor(Date.now()/600000)});
     try{await recordFounderEvent(userId,"checkout_started",session.id);}catch(err){console.error("Checkout tracking unavailable");}
     return res.status(200).json({ url: session.url });
   } catch (error: any) {
-    console.error("Checkout error:", error);
+    console.error("Checkout error",error?.code||"unknown");
     return res.status(500).json({ error: "Unable to start checkout. Please try again." });
   }
 }
