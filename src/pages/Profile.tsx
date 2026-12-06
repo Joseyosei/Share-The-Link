@@ -1,5 +1,6 @@
 import { BusinessProfile } from "@/components/profile/BusinessProfile";
 import { BUSINESS_PROFILE_LAYOUT } from "@/lib/business-profile";
+import { businessAppearance, businessPageIsDark, businessProfileSocials, businessPublicEmail } from "@/lib/business-profile-palette";
 import { collectSocialMedia } from "@/lib/social-media";
 import { SocialMediaGallery } from "@/components/profile/SocialMediaGallery";
 import { useParams, Link } from "react-router-dom";
@@ -9,7 +10,7 @@ import { InstagramIcon } from "@/components/icons/InstagramIcon";
 import { YouTubeIcon } from "@/components/icons/YouTubeIcon";
 import { QRCodeSVG } from "qrcode.react";
 import { Logo } from "@/components/Logo";
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, type CSSProperties } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { EmailCollector } from "@/components/profile/EmailCollector";
@@ -287,6 +288,8 @@ interface SocialLinks {
   github?: string;
   linkedin?: string;
   website?: string;
+  tiktok?: string;
+  business_contact_email?: string;
 }
 
 interface ProfileData {
@@ -636,8 +639,9 @@ const ProfilePage = ({ username }: { username?: string }) => {
   const lightOverride = { id: "light-override", name: "Light", background: "bg-white", buttonStyle: "bg-gray-900", textColor: "text-gray-900" };
 
   const usesCreatorTheme = viewerTheme === "original";
+  const businessDarkWidgets = viewerTheme === "dark" || (usesCreatorTheme && businessPageIsDark(customAppearance.backgroundColor));
   const currentTheme = layoutMode === BUSINESS_PROFILE_LAYOUT
-    ? viewerTheme === "dark" ? darkOverride : lightOverride
+    ? businessDarkWidgets ? darkOverride : lightOverride
     : usesCreatorTheme ? creatorTheme : viewerTheme === "dark" ? darkOverride : lightOverride;
   const lightChrome = viewerTheme === "light" || (layoutMode === BUSINESS_PROFILE_LAYOUT && viewerTheme === "original");
   const controlSurface = lightChrome ? "bg-slate-200 hover:bg-slate-300 text-slate-900" : "bg-slate-950/90 hover:bg-slate-800 text-white";
@@ -790,7 +794,7 @@ const ProfilePage = ({ username }: { username?: string }) => {
       if (url.includes("linkedin.com")) detectedSocials.linkedin = link.url;
     }
   }
-  const hasAnySocials = Object.values(detectedSocials).some(Boolean);
+  const hasAnySocials = (["twitter", "instagram", "youtube", "github", "linkedin", "website"] as const).some(key => Boolean(detectedSocials[key]));
 
   const handleTouchStart = (e: React.TouchEvent) => setTouchStart(e.touches[0].clientX);
   const handleTouchEnd = (e: React.TouchEvent) => {
@@ -1150,7 +1154,7 @@ const ProfilePage = ({ username }: { username?: string }) => {
     if (pageIndex === totalPages - 2) {
       return (
         <div className="flex flex-col items-center justify-center h-full px-6 py-8">
-          <EmailCollector username={username || ""} creatorId={creatorId || undefined} textColor={currentTheme.textColor} isDark={viewerTheme === "dark" || (layoutMode !== BUSINESS_PROFILE_LAYOUT && usesCreatorTheme && !/text-(?:black|(?:gray|slate|zinc|neutral|stone)-[789])/.test(creatorTheme.textColor))} />
+          <EmailCollector username={username || ""} creatorId={creatorId || undefined} textColor={currentTheme.textColor} isDark={layoutMode === BUSINESS_PROFILE_LAYOUT ? businessDarkWidgets : viewerTheme === "dark" || (usesCreatorTheme && !/text-(?:black|(?:gray|slate|zinc|neutral|stone)-[789])/.test(creatorTheme.textColor))} />
         </div>
       );
     }
@@ -1293,6 +1297,12 @@ const ProfilePage = ({ username }: { username?: string }) => {
   };
 
   if (layoutMode === BUSINESS_PROFILE_LAYOUT) {
+    const appearance = businessAppearance({
+      background_color: customAppearance.backgroundColor,
+      button_color: customAppearance.buttonColor,
+      title_color: customAppearance.titleColor,
+      background_image: customAppearance.backgroundImage,
+    });
     const shopIndex = 1 + Math.max(linkPages.length, 1);
     const formsIndex = totalPages - 3;
     const bookingIndex = formsIndex - Number(hasForms);
@@ -1304,7 +1314,12 @@ const ProfilePage = ({ username }: { username?: string }) => {
       { label: "More about this profile", index: totalPages - 1 },
     ];
     return (
-      <div className="stl-business-shell min-h-screen px-4 py-5 sm:px-7" data-dark={viewerTheme === "dark" || undefined} data-light={viewerTheme === "light" || undefined}>
+      <div className="stl-business-shell min-h-screen px-4 py-5 sm:px-7"
+        data-dark={viewerTheme === "dark" || undefined} data-light={viewerTheme === "light" || undefined}
+        style={usesCreatorTheme && appearance.pageColor ? {
+          "--bp-shell-page": appearance.pageColor,
+          "--bp-shell-ink": businessDarkWidgets ? "#ffffff" : "#000000",
+        } as CSSProperties : undefined}>
         <header className="mx-auto mb-6 flex max-w-4xl flex-wrap items-center justify-between gap-2">
           <Link to="/" aria-label="Share The Link home"><Logo textClassName="text-sm" /></Link>
           <div className="flex items-center gap-2">
@@ -1321,8 +1336,10 @@ const ProfilePage = ({ username }: { username?: string }) => {
         </header>
         <main className="mx-auto max-w-4xl pb-24">
           <BusinessProfile name={profile?.full_name || username || "Business profile"} username={username || ""}
-            bio={profile?.bio} avatarUrl={profile?.avatar_url} socials={detectedSocials} links={visibleLinks}
-            featuredIds={featuredLinkIds} dark={viewerTheme === "dark"} onVisit={id => { void trackLinkClick(id); }} />
+            bio={profile?.bio} avatarUrl={profile?.avatar_url} socials={businessProfileSocials(profile?.social_links, visibleLinks)} links={visibleLinks}
+            featuredIds={featuredLinkIds} dark={viewerTheme === "dark"} light={viewerTheme === "light"}
+            {...appearance} publicEmail={businessPublicEmail(profile?.social_links?.business_contact_email)}
+            onVisit={id => { void trackLinkClick(id); }} />
           {linksUnavailable && <p role="status" className="mt-4 text-sm">Links couldn’t load. <button type="button" className="underline" onClick={() => window.location.reload()}>Try again</button></p>}
           {hasManualGallery && <div id="featured-content" className="mt-8"><SocialMediaGallery username={username} links={visibleLinks} heading="Featured content" /></div>}
           <div className="mt-9 space-y-2">

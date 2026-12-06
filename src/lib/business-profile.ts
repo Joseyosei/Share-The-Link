@@ -51,9 +51,10 @@ export function organizeBusinessLinks(
 }
 
 const SOCIAL_BASES = {
-  linkedin: ["LinkedIn", "https://www.linkedin.com/in/"],
   instagram: ["Instagram", "https://www.instagram.com/"],
+  tiktok: ["TikTok", "https://www.tiktok.com/"],
   youtube: ["YouTube", "https://www.youtube.com/"],
+  linkedin: ["LinkedIn", "https://www.linkedin.com/in/"],
   twitter: ["X", "https://x.com/"],
   github: ["GitHub", "https://github.com/"],
   website: ["Website", "https://"],
@@ -66,7 +67,7 @@ export function businessSocials(socials: Partial<Record<keyof typeof SOCIAL_BASE
     const input = value.trim();
     const url = businessDestination(input) ?? (
       /^[a-z0-9@_./%-]+$/i.test(input) && !input.startsWith("/")
-        ? businessDestination(prefix + input.replace(/^@(?=\w)/, key === "youtube" ? "@" : ""))
+        ? businessDestination(prefix + input.replace(/^@(?=\w)/, key === "youtube" || key === "tiktok" ? "@" : ""))
         : null
     );
     return url ? [{ label, href: url.href }] : [];
