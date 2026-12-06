@@ -1,7 +1,9 @@
+import { ShareAgent } from "@/components/dashboard/ShareAgent";
+import { useAuth } from "@/contexts/AuthContext";
 import { AddSocialPost } from "@/components/dashboard/AddSocialPost";
 import type { LinkUpdate } from "@/hooks/useLinks";
 import { SocialContentManager } from "@/components/dashboard/SocialContentManager";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link2, Plus, ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sidebar } from "@/components/dashboard/Sidebar";
@@ -16,6 +18,10 @@ import { useLinks } from "@/hooks/useLinks";
 
 const DashboardLinks = () => {
   const { toast } = useToast();
+  const { user } = useAuth();
+  useEffect(() => {
+    if (user?.id && location.hash === "#share-agent") document.getElementById("share-agent")?.scrollIntoView();
+  }, [user?.id]);
   const { 
     links, 
     loading, 
@@ -267,7 +273,9 @@ const DashboardLinks = () => {
             </div>
           )}
 
-          {/* Auto-Share Section */}
+          {user && <div className="mt-10"><ShareAgent key={user.id} uid={user.id}
+            links={links.filter(link => link.user_id === user.id && link.is_active === true)} /></div>}
+          {/* Manual sharing and reminders */}
           <div className="mt-10">
             <AutoShareLinks />
           </div>

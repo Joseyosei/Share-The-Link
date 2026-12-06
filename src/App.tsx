@@ -118,6 +118,7 @@ const App = () => (
           {/* Protected routes - require authentication */}
           <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
           <Route path="/dashboard/social/callback/:provider" element={<ProtectedRoute><SocialCallback /></ProtectedRoute>} />
+          <Route path="/dashboard/share-linkedin/callback" element={<ProtectedRoute><DashboardLinks /></ProtectedRoute>} />
           <Route path="/dashboard/links" element={<ProtectedRoute><DashboardLinks /></ProtectedRoute>} />
           <Route path="/dashboard/settings" element={<ProtectedRoute><DashboardSettings /></ProtectedRoute>} />
           <Route path="/dashboard/website" element={<ProtectedRoute><StorefrontStudio /></ProtectedRoute>} />

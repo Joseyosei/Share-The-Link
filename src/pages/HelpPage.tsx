@@ -53,7 +53,7 @@ const guideSections: GuideSection[] = [
       "Click 'Add Link' to create a new link with title and URL",
       "Drag and drop links to reorder them on your profile",
       "Toggle links on/off without deleting them",
-      "Use Auto-Share to schedule links to social media platforms",
+      "Prepare social posts with Share Agent or set manual share reminders",
       "View click analytics per link",
     ],
   },
