@@ -17,5 +17,5 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec vitest run tests/dashboard-navigation.test.ts tests/business-profile.test.ts tests/business-profile-palette.test.ts
+      - run: pnpm exec vitest run tests/dashboard-navigation.test.ts tests/business-profile.test.ts tests/business-profile-palette.test.ts tests/whatsapp-stage.test.ts
       - run: pnpm build

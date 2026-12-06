@@ -19,6 +19,7 @@ import { sanitizeString, isValidUUID, isValidUrl, badRequest } from "./_lib/vali
 import * as crypto from "crypto";
 import { agentsHandler } from "./_lib/agents/handler.js";
 import creatorHandler from "./_lib/creator-ai.js";
+import { whatsappStage } from "./_lib/whatsapp-stage.js";
 
 const supabaseAdmin = createClient(
   process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "",
@@ -32,6 +33,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (action === "agents") return agentsHandler(req, res);
   if (action === "local-worker") return localWorker(req,res);
   if (action === "creator") return creatorHandler(req,res);
+  if (action === "whatsapp-stage") return whatsappStage(req, res);
   if (action === "chat") return creatorHandler(req,res,true);
 
   if (handleCors(req, res)) return;
