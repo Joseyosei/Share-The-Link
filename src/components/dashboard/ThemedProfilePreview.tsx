@@ -1,3 +1,4 @@
+import { isImageWallpaper } from "@/lib/business-profile-palette";
 import { useState, useEffect } from "react";
 import { User, ExternalLink, Github, Linkedin, Globe, Share2, Music } from "lucide-react";
 import { XIcon } from "@/components/icons/XIcon";
@@ -97,7 +98,7 @@ export const ThemedProfilePreview = ({
       ? `bg-gradient-to-br ${ca?.backgroundGradient || "from-purple-500 to-pink-500"}`
       : ca?.wallpaperType === "pattern"
         ? "bg-card bg-[radial-gradient(circle,_rgba(0,0,0,0.05)_1px,_transparent_1px)] bg-[size:16px_16px]"
-        : ca?.wallpaperType === "image"
+        : isImageWallpaper(ca?.wallpaperType)
           ? ""
           : activeTheme.background
     : activeTheme.background;
@@ -110,7 +111,7 @@ export const ThemedProfilePreview = ({
   if (ca?.wallpaperType === "none" && ca?.backgroundColor) {
     bgStyle.backgroundColor = ca.backgroundColor;
   }
-  if (ca?.wallpaperType === "image" && ca?.backgroundImage) {
+  if (isImageWallpaper(ca?.wallpaperType) && ca?.backgroundImage) {
     bgStyle.backgroundImage = `url(${ca.backgroundImage})`;
     bgStyle.backgroundSize = "cover";
     bgStyle.backgroundPosition = "center";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { businessAppearance, businessHex, businessPageIsDark, businessProfileSocials, businessPublicEmail } from "../src/lib/business-profile-palette";
+import { isImageWallpaper, businessAppearance, businessHex, businessPageIsDark, businessProfileSocials, businessPublicEmail } from "../src/lib/business-profile-palette";
 
 describe("Business Profile appearance", () => {
   it("uses the same independent, validated palette and image for dashboard and public output", () => {
@@ -8,14 +8,24 @@ describe("Business Profile appearance", () => {
       background_image: "https://example.com/wallpaper.jpg",
     })).toEqual({
       pageColor: "#aabbcc", badgeColor: "#113355", accentColor: "#00ddff",
-      backgroundImage: "https://example.com/wallpaper.jpg",
+      backgroundImage: "https://example.com/wallpaper.jpg", imageOnly: false,
     });
     expect(businessAppearance({ background_color: "transparent", background_image: "javascript:alert(1)" })).toEqual({
-      pageColor: undefined, badgeColor: undefined, accentColor: undefined, backgroundImage: undefined,
+      pageColor: undefined, badgeColor: undefined, accentColor: undefined, backgroundImage: undefined, imageOnly: false,
     });
     expect(businessHex("rgb(10,20,30)")).toBeUndefined();
     expect(businessPageIsDark()).toBe(true);
     expect(businessPageIsDark("#fff")).toBe(false);
+  });
+
+  it("uses an unfiltered business backdrop only for an explicit image-only selection with a valid image", () => {
+    const background_image = "https://example.com/cover.jpg";
+    expect(businessAppearance({ background_image, background_type: "image-only" }).imageOnly).toBe(true);
+    expect(businessAppearance({ background_type: "image-only" }).imageOnly).toBe(false);
+    expect(businessAppearance({ background_type: "image-only", background_image: "javascript:alert(1)" }).imageOnly).toBe(false);
+    expect(businessAppearance({ background_image, background_type: "image" }).imageOnly).toBe(false);
+    expect(isImageWallpaper("image-only")).toBe(true);
+    expect(isImageWallpaper("gradient")).toBe(false);
   });
 
   it("accepts only a valid opt-in address, not mailto parameters or private defaults", () => {

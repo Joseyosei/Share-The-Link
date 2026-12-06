@@ -8,7 +8,9 @@ export const BUSINESS_COLOR_CONTROLS = [
 
 export type BusinessColorField = typeof BUSINESS_COLOR_CONTROLS[number]["field"];
 export type BusinessColorDraft = Partial<Record<BusinessColorField, string | null>>;
-type AppearanceSource = BusinessColorDraft & { background_image?: string | null };
+export const BUSINESS_IMAGE_ONLY = "image-only";
+export const isImageWallpaper = (type?: string | null) => type === "image" || type === BUSINESS_IMAGE_ONLY;
+type AppearanceSource = BusinessColorDraft & { background_image?: string | null; background_type?: string | null };
 
 export function businessHex(value?: string | null) {
   if (!value) return undefined;
@@ -29,11 +31,13 @@ export function businessPageIsDark(color?: string | null) {
 }
 
 export function businessAppearance(source: AppearanceSource = {}) {
+  const backgroundImage = businessDestination(source.background_image)?.href;
   return {
     pageColor: businessHex(source.background_color),
     badgeColor: businessHex(source.button_color),
     accentColor: businessHex(source.title_color),
-    backgroundImage: businessDestination(source.background_image)?.href,
+    backgroundImage,
+    imageOnly: source.background_type === BUSINESS_IMAGE_ONLY && !!backgroundImage,
   };
 }
 
