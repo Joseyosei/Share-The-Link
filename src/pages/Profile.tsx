@@ -1,6 +1,6 @@
 import { BusinessProfile } from "@/components/profile/BusinessProfile";
 import { BUSINESS_PROFILE_LAYOUT } from "@/lib/business-profile";
-import { businessAppearance, businessPageIsDark, businessProfileSocials, businessPublicEmail } from "@/lib/business-profile-palette";
+import { isImageWallpaper, businessAppearance, businessPageIsDark, businessProfileSocials, businessPublicEmail } from "@/lib/business-profile-palette";
 import { collectSocialMedia } from "@/lib/social-media";
 import { SocialMediaGallery } from "@/components/profile/SocialMediaGallery";
 import { useParams, Link } from "react-router-dom";
@@ -813,7 +813,7 @@ const ProfilePage = ({ username }: { username?: string }) => {
       ? `bg-gradient-to-br ${ca.backgroundGradient || "from-purple-500 to-pink-500"}`
       : ca.wallpaperType === "pattern"
         ? `${currentTheme.background} bg-[radial-gradient(circle,_rgba(255,255,255,0.08)_1px,_transparent_1px)] bg-[size:20px_20px]`
-        : ca.wallpaperType === "image"
+        : isImageWallpaper(ca.wallpaperType)
           ? ""
           : currentTheme.background
     : currentTheme.background;
@@ -821,7 +821,7 @@ const ProfilePage = ({ username }: { username?: string }) => {
   const bgInlineStyle: React.CSSProperties = ca.wallpaperType === "none" && ca.backgroundColor
     ? { backgroundColor: ca.backgroundColor }
     : {};
-  if (ca.wallpaperType === "image" && ca.backgroundImage) {
+  if (isImageWallpaper(ca.wallpaperType) && ca.backgroundImage) {
     bgInlineStyle.backgroundImage = `url(${ca.backgroundImage})`;
     bgInlineStyle.backgroundSize = "cover";
     bgInlineStyle.backgroundPosition = "center";
@@ -1302,6 +1302,7 @@ const ProfilePage = ({ username }: { username?: string }) => {
       button_color: customAppearance.buttonColor,
       title_color: customAppearance.titleColor,
       background_image: customAppearance.backgroundImage,
+      background_type: customAppearance.wallpaperType,
     });
     const shopIndex = 1 + Math.max(linkPages.length, 1);
     const formsIndex = totalPages - 3;
@@ -1316,6 +1317,7 @@ const ProfilePage = ({ username }: { username?: string }) => {
     return (
       <div className="stl-business-shell min-h-screen px-4 py-5 sm:px-7"
         data-dark={viewerTheme === "dark" || undefined} data-light={viewerTheme === "light" || undefined}
+        data-image-only={appearance.imageOnly || undefined}
         style={usesCreatorTheme && appearance.pageColor ? {
           "--bp-shell-page": appearance.pageColor,
           "--bp-shell-ink": businessDarkWidgets ? "#ffffff" : "#000000",

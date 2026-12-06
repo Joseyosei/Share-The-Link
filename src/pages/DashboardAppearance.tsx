@@ -1,6 +1,6 @@
 import { BusinessProfile } from "@/components/profile/BusinessProfile";
 import { BUSINESS_PROFILE_LAYOUT } from "@/lib/business-profile";
-import { BUSINESS_COLOR_CONTROLS, businessAppearance, businessHex, businessProfileSocials, businessPublicEmail, type BusinessColorDraft } from "@/lib/business-profile-palette";
+import { BUSINESS_IMAGE_ONLY, isImageWallpaper, BUSINESS_COLOR_CONTROLS, businessAppearance, businessHex, businessProfileSocials, businessPublicEmail, type BusinessColorDraft } from "@/lib/business-profile-palette";
 import { Link } from "react-router-dom";
 import { useState, useEffect, useRef } from "react";
 import { Sidebar } from "@/components/dashboard/Sidebar";
@@ -297,6 +297,7 @@ const WALLPAPER_OPTIONS = [
   { id: "pattern", label: "Pattern", preview: "bg-card bg-[radial-gradient(circle,_rgba(0,0,0,0.05)_1px,_transparent_1px)] bg-[size:16px_16px]" },
   { id: "animated", label: "Animated", preview: "bg-gradient-to-br from-violet-600 to-cyan-500" },
   { id: "image", label: "Image", preview: "bg-card" },
+  { id: BUSINESS_IMAGE_ONLY, label: "Image only", preview: "bg-card" },
 ];
 
 const ANIMATION_OPTIONS = [
@@ -443,8 +444,17 @@ const DashboardAppearance = () => {
   };
 
   const handleWallpaperType = async (type: string) => {
-    setWallpaperType(type);
-    await saveSettings({ background_type: type });
+    setIsSaving(true);
+    try {
+      const saved = await updateSettings({ background_type: type });
+      if (saved.background_type !== type) throw new Error("Backdrop mode was not saved");
+      setWallpaperType(type);
+      toast({ title: "Background style saved" });
+    } catch {
+      toast({ title: "Background style couldn’t be saved", description: "Your previous style is unchanged.", variant: "destructive" });
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleGradient = async (gradient: string) => {
@@ -796,6 +806,7 @@ const DashboardAppearance = () => {
     button_color: settings?.button_color,
     title_color: settings?.title_color,
     background_image: settings?.background_image,
+    background_type: settings?.background_type,
     ...businessColorDraft,
   };
   const businessPreview = layoutMode === BUSINESS_PROFILE_LAYOUT && (
@@ -915,17 +926,19 @@ const DashboardAppearance = () => {
 
                   {/* Wallpaper Type Selection */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                    {WALLPAPER_OPTIONS.map((option) => (
+                    {WALLPAPER_OPTIONS.filter(option => option.id !== BUSINESS_IMAGE_ONLY || layoutMode === BUSINESS_PROFILE_LAYOUT).map((option) => (
                       <button
                         key={option.id}
                         onClick={() => handleWallpaperType(option.id)}
+                        disabled={isSaving || isUploadingBgImage || appearanceLoading}
+                        aria-pressed={wallpaperType === option.id || (layoutMode !== BUSINESS_PROFILE_LAYOUT && option.id === "image" && isImageWallpaper(wallpaperType))}
                         className={`aspect-square rounded-xl flex items-center justify-center text-sm font-medium transition-all border-2 ${option.preview} ${
-                          wallpaperType === option.id
+                          (wallpaperType === option.id || (layoutMode !== BUSINESS_PROFILE_LAYOUT && option.id === "image" && isImageWallpaper(wallpaperType)))
                             ? "border-primary ring-2 ring-primary ring-offset-2"
                             : "border-border hover:border-primary/50"
                         }`}
                       >
-                        {wallpaperType === option.id && (
+                        {(wallpaperType === option.id || (layoutMode !== BUSINESS_PROFILE_LAYOUT && option.id === "image" && isImageWallpaper(wallpaperType))) && (
                           <div className="absolute top-2 left-2 w-5 h-5 rounded-full bg-primary flex items-center justify-center">
                             <Check className="w-3 h-3 text-white" />
                           </div>
@@ -1009,7 +1022,7 @@ const DashboardAppearance = () => {
                   )}
 
                   {/* Background Image Upload */}
-                  {wallpaperType === "image" && (
+                  {isImageWallpaper(wallpaperType) && (
                     <div className="space-y-4">
                       <label className="text-sm font-medium text-foreground block">Background Image</label>
 
@@ -1279,7 +1292,17 @@ const DashboardAppearance = () => {
                         onClick={() => void saveBusinessColors()}>Save business colours</Button>
                       <div className="space-y-2 border-t border-border pt-4">
                         <p className="text-sm font-medium text-foreground">Business background image</p>
-                        <p className="text-xs text-muted-foreground">Optional. The page colour stays underneath it. An uploaded image is public and is also available in Wallpaper.</p>
+                        <p className="text-xs text-muted-foreground">An uploaded image is public. Choose Image only to show it without the colour fade. Your badge and links stay visible.</p>
+                        <label className="flex flex-wrap items-center gap-3 text-sm">
+                          Background style
+                          <select aria-label="Business background style" className="rounded-md border border-border bg-background px-3 py-2"
+                            value={wallpaperType === BUSINESS_IMAGE_ONLY ? BUSINESS_IMAGE_ONLY : "styled"}
+                            disabled={isUploadingBgImage || isSaving || appearanceLoading}
+                            onChange={event => void handleWallpaperType(event.target.value === BUSINESS_IMAGE_ONLY ? BUSINESS_IMAGE_ONLY : "image")}>
+                            <option value="styled">Image with colour fade</option>
+                            <option value={BUSINESS_IMAGE_ONLY}>Image only</option>
+                          </select>
+                        </label>
                         <input type="file" ref={bgImageInputRef} hidden aria-label="Business background image file"
                           accept="image/jpeg,image/png,image/webp,image/gif" onChange={handleBgImageUpload} />
                         <div className="flex flex-wrap gap-2">

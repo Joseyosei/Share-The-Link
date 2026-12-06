@@ -15,3 +15,9 @@ The Business layout’s Original view has a centred portrait badge over a photog
 Drag the badge with a mouse or touch to stretch the lanyard; release it to settle back. The bottom-corner handle resizes the badge for the current visit only. It also accepts arrow keys, with Home to reset. Reduced-motion visitors can still move and resize directly; release returns the badge without a settling animation.
 
 Default backdrop: [Golden Gate Bridge at Purple sunset](https://commons.wikimedia.org/wiki/File:Golden_Gate_Bridge_at_Purple_sunset.jpg), by Umer Sayyam, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Resized to a local WebP. The reference site’s portrait, badge art, branding, personal email and press imagery are not included.
+
+### Image-only backdrop
+
+In **Dashboard → Appearance → Features → Business Profile appearance**, upload a background image and choose **Background style → Image only** to remove the colour fade. The selection and image save independently. The photo remains decorative and unfiltered; the badge, links and controls keep their own contrast surfaces. Choose **Image with colour fade** to switch back, or remove the upload to return to the default backdrop.
+
+The option uses the existing `background_type` and `background_image` fields, with no database migration. It is opt-in: existing Business profiles keep the colour fade unless explicitly changed. Classic and Bento treat the saved image-only style as their existing Image wallpaper.

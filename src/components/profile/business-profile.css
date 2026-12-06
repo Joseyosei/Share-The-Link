@@ -117,3 +117,31 @@
 @media (prefers-reduced-motion: reduce) { .stl-business-badge-face { cursor: grab; } }
 .stl-business-socials svg, .stl-business-story-title svg { color: color-mix(in srgb, var(--bp-ink) 65%, var(--bp-accent)); }
 .stl-business-badge-top > :last-child { color: color-mix(in srgb, var(--bp-badge-ink) 64%, var(--bp-accent)); }
+
+/* Keep the photo unfiltered in image-only mode. Readability comes from the
+   small content surfaces rather than a tint across the whole photograph. */
+.stl-business-profile[data-image-only] .stl-business-wallpaper {
+  background-image: var(--bp-wall);
+  background-size: cover;
+  background-position: center 32%;
+  background-repeat: no-repeat;
+}
+.stl-business-profile[data-preview][data-image-only] .stl-business-wallpaper { background-position: center; }
+.stl-business-profile[data-image-only] .stl-business-socials a,
+.stl-business-profile[data-image-only] .stl-business-socials li > span,
+.stl-business-profile[data-image-only] .stl-business-bio,
+.stl-business-profile[data-image-only] .stl-business-section,
+.stl-business-profile[data-image-only] .stl-business-preview-hint { background: var(--bp-page); }
+.stl-business-profile[data-image-only] .stl-business-bio,
+.stl-business-profile[data-image-only] .stl-business-section,
+.stl-business-profile[data-image-only] .stl-business-preview-hint {
+  border-radius: .9rem;
+  padding: .7rem clamp(.65rem, 2vw, 1rem);
+}
+.stl-business-shell[data-image-only] > header > a,
+.stl-business-shell[data-image-only] > header select,
+.stl-business-shell[data-image-only] > header button {
+  background: var(--bp-shell-paper, #101823);
+  border-radius: 999px;
+}
+.stl-business-shell[data-image-only] > header > a { padding: .3rem .6rem; }
