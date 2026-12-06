@@ -1,0 +1,9 @@
+# Business Profile layout
+
+**Dashboard → Appearance → Features → Layout Mode → Business Profile.** The layout is opt-in and independent of subscription tier. The dashboard shows a preview after the layout is saved. Choose Classic List or Bento Grid to switch back; saved links and other appearance settings remain intact. Business Profile uses a dedicated palette so the editorial design remains consistent. Visitors can still choose Original, Light, or Dark.
+
+- The badge uses the public profile name, handle, and avatar. With no working avatar it displays initials. It can be tugged with a desktop pointer or swung with a tap or a keyboard activation. It does not move for visitors who prefer reduced motion.
+- Use Dashboard → Links to create named groups such as “Work with us” or “Contact.” Mark links as featured or place coverage links in a group named “Featured in” to show the feature rail. The rail is called “Featured in” only if all of its items were explicitly placed in that group. Existing link titles, destinations and optional thumbnails are used. There is no invented press, public email pulled from sign-in, or imported reference-site imagery.
+- Normal links open directly, without waiting on the click counter. The public social gallery, music and configured widgets remain available. The layout stores its choice in the existing `appearance_settings.layout_mode` and reads it from the existing public profile RPC. No migration, dependencies, payments, or changes to existing account records are required.
+
+Before release, check Dashboard layout saving and switching back on a staging profile, then open that profile signed out on a phone. Verify that a tagged booking link still opens, the featured rail shows only the expected links, and the existing Classic and Bento profiles are unchanged.
