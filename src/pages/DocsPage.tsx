@@ -467,40 +467,19 @@ Your products appear on your public profile page. Visitors can browse and click 
   },
   {
     id: "auto-share",
-    title: "Auto-Share Links",
+    title: "Share Agent & Reminders",
     icon: Share2,
     color: "text-pink-500",
     articles: [
       {
         id: "auto-share-setup",
-        title: "Scheduling Auto-Shares",
-        tags: ["schedule", "social media", "twitter", "facebook", "linkedin", "whatsapp"],
-        content: `Auto-Share lets you schedule your links to be shared on social media automatically.
+        title: "Prepare posts and set manual reminders",
+        tags: ["schedule", "social media", "twitter", "facebook", "linkedin", "whatsapp", "sharing agent"],
+        content: `In Dashboard → Links → Share Agent, tell the agent which saved link or URL to share and name the platforms. It prepares editable drafts; your prompt does not publish anything.
 
-**How to Schedule:**
-1. Go to the Links page
-2. Scroll down to "Auto-Share Links" section
-3. Click "Schedule Share"
-4. Select the link you want to share
-5. Choose one or more platforms: Twitter/X, Facebook, LinkedIn, WhatsApp, Email
-6. Add an optional message
-7. Set the date and time
-8. Click "Schedule"
+**Direct publishing:** Where LinkedIn publishing is available, connect a personal profile, review the exact draft and account, then click Publish now. Other channels are manual or copy-only. Timed prompts stay drafts.
 
-**Supported Platforms:**
-- Twitter / X
-- Facebook
-- LinkedIn
-- WhatsApp
-- Email
-
-**Quick Share:**
-Below the Schedule dialog, you'll see Quick Share buttons for each of your links. Click any platform icon to share immediately.
-
-**Managing Scheduled Shares:**
-- View all scheduled shares in the Auto-Share section
-- Cancel a scheduled share before it posts
-- See the status of each share (Scheduled, Posted, Cancelled)`,
+**Manual Share & Reminders:** Open one platform at a time and finish posting there. A reminder appears when the dashboard is open and does not send the post. “Handled manually” means a share window was requested, not that the platform confirmed a post.`,
       },
     ],
   },

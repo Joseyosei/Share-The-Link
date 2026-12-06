@@ -212,7 +212,7 @@ export function AutoShareLinks() {
   const handleOpenReadyShare = (share: ScheduledShare) => {
     window.open(share.share_url, "_blank", "width=600,height=400");
 
-    // Mark as posted
+    // Legacy posted status means the manual reminder was handled, not that a post was published.
     if (dbAvailable) {
       supabase
         .from("auto_share_links" as any)
@@ -237,7 +237,7 @@ export function AutoShareLinks() {
         window.open(share.share_url, "_blank", "width=600,height=400");
       }, i * 500);
 
-      // Mark as posted
+      // Legacy posted status means the manual reminder was handled, not that a post was published.
       if (dbAvailable) {
         supabase
           .from("auto_share_links" as any)
@@ -252,14 +252,14 @@ export function AutoShareLinks() {
       }
     });
 
-    toast({ title: "All shares opened!", description: `Opened ${readyShares.length} platform(s).` });
+    toast({ title: "Share windows requested", description: "Finish posting in the platform. Your browser may block multiple windows." });
     setReadyShares([]);
     setTimeout(() => fetchShares(), 2000);
   };
 
   const handleShareNow = (platform: string, url: string, msg: string) => {
     window.open(getShareUrl(platform, url, msg), "_blank", "width=600,height=400");
-    toast({ title: "Share opened!", description: `Sharing on ${platform}` });
+    toast({ title: "Share opened!", description: `Finish posting in ${platform}.` });
   };
 
   const handleScheduleOrShareNow = async () => {
@@ -276,7 +276,7 @@ export function AutoShareLinks() {
         const shareUrl = getShareUrl(platform, link.url, message || link.title);
         window.open(shareUrl, "_blank", "width=600,height=400");
       });
-      toast({ title: "Links shared!", description: `Opened ${selectedPlatforms.length} platform(s).` });
+      toast({ title: "Share windows requested", description: "Finish posting in the platform. Your browser may block multiple windows." });
       setShowModal(false);
       resetForm();
       return;
@@ -382,10 +382,10 @@ export function AutoShareLinks() {
         <div>
           <h2 className="text-lg font-bold flex items-center gap-2">
             <Share2 className="w-5 h-5 text-primary" />
-            Auto-Share Links
+            Manual Share & Reminders
           </h2>
           <p className="text-sm text-muted-foreground">
-            Share your links instantly or schedule them for later
+            Open a share window now or set an in-dashboard reminder. Nothing is posted for you here.
           </p>
         </div>
         <Button onClick={() => setShowModal(true)} size="sm">
@@ -487,7 +487,7 @@ export function AutoShareLinks() {
       {/* Past Shares */}
       {pastShares.length > 0 && (
         <div>
-          <h3 className="text-sm font-semibold mb-3 text-muted-foreground">Past Shares</h3>
+          <h3 className="text-sm font-semibold mb-3 text-muted-foreground">Past reminders</h3>
           <div className="space-y-2">
             {pastShares.slice(0, 10).map((share) => (
               <ScheduledShareCard key={share.id} share={share} />
@@ -675,7 +675,7 @@ function ScheduledShareCard({ share, onCancel }: { share: ScheduledShare; onCanc
       </div>
       <div className="flex items-center gap-2 shrink-0">
         <Badge variant="secondary" className={`text-xs ${statusColors[share.status] || ""}`}>
-          {share.status}
+          {share.status === "posted" ? "Handled manually" : share.status}
         </Badge>
         {share.status === "pending" && onCancel && (
           <button onClick={() => onCancel(share.id)} className="text-muted-foreground hover:text-destructive transition-colors">
