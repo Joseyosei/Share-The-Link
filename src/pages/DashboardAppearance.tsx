@@ -1,3 +1,5 @@
+import { BusinessProfile } from "@/components/profile/BusinessProfile";
+import { BUSINESS_PROFILE_LAYOUT } from "@/lib/business-profile";
 import { Link } from "react-router-dom";
 import { useState, useEffect, useRef } from "react";
 import { Sidebar } from "@/components/dashboard/Sidebar";
@@ -265,6 +267,7 @@ const categories = [
 const LAYOUT_MODES = [
   { id: "list", label: "Classic List", description: "Vertical stacked links" },
   { id: "bento", label: "Bento Grid", description: "Magazine-style card grid" },
+  { id: BUSINESS_PROFILE_LAYOUT, label: "Business Profile", description: "Profile badge, featured press and grouped links" },
 ];
 
 const LINK_ANIMATIONS = [
@@ -325,7 +328,7 @@ const BUTTON_STYLES = [
 const DashboardAppearance = () => {
   const { toast } = useToast();
   const { profile } = useUserProfile();
-  const { settings, updateSettings } = useAppearanceSettings();
+  const { settings, updateSettings, loading: appearanceLoading } = useAppearanceSettings();
   const { links } = useLinks();
   const [selectedTheme, setSelectedTheme] = useState("air");
   const [activeCategory, setActiveCategory] = useState("theme");
@@ -559,8 +562,18 @@ const DashboardAppearance = () => {
 
   // ── New feature handlers ──
   const handleLayoutMode = async (mode: string) => {
-    setLayoutMode(mode);
-    await saveSettings({ layout_mode: mode });
+    if (mode === layoutMode || isSaving || appearanceLoading) return;
+    setIsSaving(true);
+    try {
+      const saved = await updateSettings({ layout_mode: mode });
+      if (saved.layout_mode !== mode) throw new Error("Layout was not saved");
+      setLayoutMode(mode);
+      toast({ title: "Layout saved", description: "Your public profile now uses this layout." });
+    } catch {
+      toast({ title: "Layout couldn’t be saved", description: "Your previous layout is still selected. Try again.", variant: "destructive" });
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleLinkAnimation = async (anim: string) => {
@@ -743,6 +756,12 @@ const DashboardAppearance = () => {
     url: link.url,
     isActive: link.is_active ?? true,
   }));
+
+  const businessPreview = layoutMode === BUSINESS_PROFILE_LAYOUT && (
+    <BusinessProfile preview username={username} name={fullName} bio={bio} avatarUrl={profile?.avatar_url || undefined}
+      socials={profile?.social_links as Parameters<typeof BusinessProfile>[0]["socials"]} links={links}
+      featuredIds={settings?.featured_link_ids ?? undefined} />
+  );
 
   return (
     <div className="min-h-screen bg-muted liquid-glass-muted">
@@ -1156,10 +1175,13 @@ const DashboardAppearance = () => {
                   {/* Layout Mode */}
                   <div>
                     <label className="text-sm font-medium text-foreground mb-3 block">Layout Mode</label>
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                       {LAYOUT_MODES.map((mode) => (
                         <button
                           key={mode.id}
+                          type="button"
+                          aria-pressed={layoutMode === mode.id}
+                          disabled={isSaving || appearanceLoading}
                           onClick={() => handleLayoutMode(mode.id)}
                           className={`p-4 rounded-xl border-2 transition-all text-left ${
                             layoutMode === mode.id
@@ -1168,7 +1190,9 @@ const DashboardAppearance = () => {
                           }`}
                         >
                           <div className="flex items-center gap-2 mb-1">
-                            {mode.id === "list" ? (
+                            {mode.id === BUSINESS_PROFILE_LAYOUT ? (
+                              <div className="grid h-10 w-8 place-items-center rounded-md border border-emerald-700/40 bg-emerald-100 text-emerald-950"><span className="size-3 rounded-sm bg-emerald-700" /></div>
+                            ) : mode.id === "list" ? (
                               <div className="flex flex-col gap-1">
                                 <div className="w-16 h-2 rounded-full bg-foreground/30" />
                                 <div className="w-16 h-2 rounded-full bg-foreground/30" />
@@ -1188,6 +1212,13 @@ const DashboardAppearance = () => {
                       ))}
                     </div>
                   </div>
+
+                  {businessPreview && (
+                    <div>
+                      <p className="mb-3 text-sm text-muted-foreground">Business Profile uses its own palette and card style. Your other design choices are kept when you switch back.</p>
+                      <div className="lg:hidden">{businessPreview}</div>
+                    </div>
+                  )}
 
                   {/* Link Animations */}
                   <div>
@@ -1318,8 +1349,8 @@ const DashboardAppearance = () => {
             </div>
 
             {/* Right: Live Preview */}
-            <div className="hidden lg:block">
-              <ThemedProfilePreview
+            <div className="hidden lg:block min-w-0">
+              {businessPreview || <ThemedProfilePreview
                 username={username}
                 fullName={fullName}
                 bio={bio}
@@ -1339,7 +1370,7 @@ const DashboardAppearance = () => {
                   buttonStyle,
                   buttonColor,
                 }}
-              />
+              />}
             </div>
           </div>
         </div>

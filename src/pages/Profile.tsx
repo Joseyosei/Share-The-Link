@@ -1,3 +1,5 @@
+import { BusinessProfile } from "@/components/profile/BusinessProfile";
+import { BUSINESS_PROFILE_LAYOUT } from "@/lib/business-profile";
 import { collectSocialMedia } from "@/lib/social-media";
 import { SocialMediaGallery } from "@/components/profile/SocialMediaGallery";
 import { useParams, Link } from "react-router-dom";
@@ -634,8 +636,10 @@ const ProfilePage = ({ username }: { username?: string }) => {
   const lightOverride = { id: "light-override", name: "Light", background: "bg-white", buttonStyle: "bg-gray-900", textColor: "text-gray-900" };
 
   const usesCreatorTheme = viewerTheme === "original";
-  const currentTheme = usesCreatorTheme ? creatorTheme : viewerTheme === "dark" ? darkOverride : lightOverride;
-  const lightChrome = viewerTheme === "light";
+  const currentTheme = layoutMode === BUSINESS_PROFILE_LAYOUT
+    ? viewerTheme === "dark" ? darkOverride : lightOverride
+    : usesCreatorTheme ? creatorTheme : viewerTheme === "dark" ? darkOverride : lightOverride;
+  const lightChrome = viewerTheme === "light" || (layoutMode === BUSINESS_PROFILE_LAYOUT && viewerTheme === "original");
   const controlSurface = lightChrome ? "bg-slate-200 hover:bg-slate-300 text-slate-900" : "bg-slate-950/90 hover:bg-slate-800 text-white";
   const pageSurface = lightChrome ? "bg-slate-50 border-slate-200" : "bg-white/5 border-white/10";
 
@@ -675,13 +679,14 @@ const ProfilePage = ({ username }: { username?: string }) => {
 
   // Keyboard support
   useEffect(() => {
+    if (layoutMode === BUSINESS_PROFILE_LAYOUT) return;
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === "ArrowRight" || e.key === " ") goToPage("next");
       if (e.key === "ArrowLeft") goToPage("prev");
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [goToPage]);
+  }, [goToPage, layoutMode]);
 
   // -- END HOOKS -- conditional returns below are now safe --
 
@@ -702,7 +707,7 @@ const ProfilePage = ({ username }: { username?: string }) => {
     }
   };
 
-  const handleLinkClick = async (linkId: string, url: string) => {
+  const trackLinkClick = async (linkId: string) => {
     try {
       await supabase.rpc('increment_link_click' as never, { link_id: linkId } as never);
     } catch (err) {
@@ -730,6 +735,10 @@ const ProfilePage = ({ username }: { username?: string }) => {
         }).catch(() => {});
       }
     } catch {}
+  };
+
+  const handleLinkClick = async (linkId: string, url: string) => {
+    await trackLinkClick(linkId);
     window.open(url, "_blank", "noopener,noreferrer");
   };
 
@@ -792,7 +801,7 @@ const ProfilePage = ({ username }: { username?: string }) => {
   };
 
   // Custom appearance helpers
-  const ca = usesCreatorTheme ? customAppearance : { fontFamily: customAppearance.fontFamily };
+  const ca = layoutMode === BUSINESS_PROFILE_LAYOUT ? {} : usesCreatorTheme ? customAppearance : { fontFamily: customAppearance.fontFamily };
   const hasCustomWallpaper = ca.wallpaperType && ca.wallpaperType !== "none";
   const isAnimated = ca.wallpaperType === "animated";
   const effectiveBackground = hasCustomWallpaper
@@ -1141,7 +1150,7 @@ const ProfilePage = ({ username }: { username?: string }) => {
     if (pageIndex === totalPages - 2) {
       return (
         <div className="flex flex-col items-center justify-center h-full px-6 py-8">
-          <EmailCollector username={username || ""} creatorId={creatorId || undefined} textColor={currentTheme.textColor} isDark={viewerTheme === "dark" || (usesCreatorTheme && !/text-(?:black|(?:gray|slate|zinc|neutral|stone)-[789])/.test(creatorTheme.textColor))} />
+          <EmailCollector username={username || ""} creatorId={creatorId || undefined} textColor={currentTheme.textColor} isDark={viewerTheme === "dark" || (layoutMode !== BUSINESS_PROFILE_LAYOUT && usesCreatorTheme && !/text-(?:black|(?:gray|slate|zinc|neutral|stone)-[789])/.test(creatorTheme.textColor))} />
         </div>
       );
     }
@@ -1282,6 +1291,55 @@ const ProfilePage = ({ username }: { username?: string }) => {
       </div>
     );
   };
+
+  if (layoutMode === BUSINESS_PROFILE_LAYOUT) {
+    const shopIndex = 1 + Math.max(linkPages.length, 1);
+    const formsIndex = totalPages - 3;
+    const bookingIndex = formsIndex - Number(hasForms);
+    const extras = [
+      ...(hasBookingServices && creatorId ? [{ label: "Booking", index: bookingIndex }] : []),
+      ...(hasProducts ? [{ label: "Shop", index: shopIndex }] : []),
+      ...(hasForms ? [{ label: "Forms", index: formsIndex }] : []),
+      { label: "Stay connected", index: totalPages - 2 },
+      { label: "More about this profile", index: totalPages - 1 },
+    ];
+    return (
+      <div className="stl-business-shell min-h-screen px-4 py-5 sm:px-7" data-dark={viewerTheme === "dark" || undefined} data-light={viewerTheme === "light" || undefined}>
+        <header className="mx-auto mb-6 flex max-w-4xl flex-wrap items-center justify-between gap-2">
+          <Link to="/" aria-label="Share The Link home"><Logo textClassName="text-sm" /></Link>
+          <div className="flex items-center gap-2">
+            <label htmlFor="business-view-theme" className="sr-only">Profile appearance</label>
+            <select id="business-view-theme" value={viewerTheme} className="min-h-11 rounded-full border border-current/30 bg-transparent px-2 text-sm"
+              onChange={event => {
+                const value = event.target.value;
+                if (value === "original" || value === "light" || value === "dark") setViewerTheme(value);
+              }}>
+              <option value="original">Original</option><option value="light">Light</option><option value="dark">Dark</option>
+            </select>
+            <button type="button" onClick={handleShare} aria-label="Share profile" className="grid size-11 place-items-center rounded-full border border-current/30"><Share2 size={17} aria-hidden="true" /></button>
+          </div>
+        </header>
+        <main className="mx-auto max-w-4xl pb-24">
+          <BusinessProfile name={profile?.full_name || username || "Business profile"} username={username || ""}
+            bio={profile?.bio} avatarUrl={profile?.avatar_url} socials={detectedSocials} links={visibleLinks}
+            featuredIds={featuredLinkIds} dark={viewerTheme === "dark"} onVisit={id => { void trackLinkClick(id); }} />
+          {linksUnavailable && <p role="status" className="mt-4 text-sm">Links couldn’t load. <button type="button" className="underline" onClick={() => window.location.reload()}>Try again</button></p>}
+          {hasManualGallery && <div id="featured-content" className="mt-8"><SocialMediaGallery username={username} links={visibleLinks} heading="Featured content" /></div>}
+          <div className="mt-9 space-y-2">
+            {extras.map(({ label, index }) => (
+              <details key={label} className="rounded-xl border border-current/20">
+                <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">{label}</summary>
+                {renderPage(index)}
+              </details>
+            ))}
+          </div>
+          <footer className="mt-7 text-sm"><Link to="/" className="underline underline-offset-4">Powered by Share The Link</Link></footer>
+        </main>
+        {introVideoUrl && <ProfileVideoAsk videoUrl={introVideoUrl} avatarUrl={profile?.avatar_url} name={profile?.full_name || username} />}
+        {spotifyTrackUrl && <ProfileMusicPlayer key={spotifyTrackUrl} musicUrl={spotifyTrackUrl} />}
+      </div>
+    );
+  }
 
   // Flipbook page-turn animation class (simple fade to avoid 3D transform issues)
   const getFlipClass = () => {
