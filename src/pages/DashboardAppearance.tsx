@@ -1,5 +1,6 @@
 import { BusinessProfile } from "@/components/profile/BusinessProfile";
 import { BUSINESS_PROFILE_LAYOUT } from "@/lib/business-profile";
+import { BUSINESS_COLOR_CONTROLS, businessAppearance, businessHex, businessProfileSocials, businessPublicEmail, type BusinessColorDraft } from "@/lib/business-profile-palette";
 import { Link } from "react-router-dom";
 import { useState, useEffect, useRef } from "react";
 import { Sidebar } from "@/components/dashboard/Sidebar";
@@ -351,6 +352,7 @@ const DashboardAppearance = () => {
 
   // New feature state
   const [layoutMode, setLayoutMode] = useState("list");
+  const [businessColorDraft, setBusinessColorDraft] = useState<BusinessColorDraft>({});
   const [linkAnimation, setLinkAnimation] = useState("none");
   const [verifiedBadge, setVerifiedBadge] = useState(false);
   const [showMemberSince, setShowMemberSince] = useState(false);
@@ -371,7 +373,7 @@ const DashboardAppearance = () => {
       if (settings.button_style) setButtonStyle(settings.button_style);
       if (settings.button_color) setButtonColor(settings.button_color);
       if (settings.background_animation) setBackgroundAnimation(settings.background_animation);
-      if (settings.background_image) setBackgroundImage(settings.background_image);
+      setBackgroundImage(settings.background_image || "");
       // New feature settings
       if (settings.layout_mode) setLayoutMode(settings.layout_mode);
       if (settings.link_animation) setLinkAnimation(settings.link_animation);
@@ -486,8 +488,17 @@ const DashboardAppearance = () => {
   };
 
   const handleBackgroundImage = async (url: string) => {
-    setBackgroundImage(url);
-    await saveSettings({ background_image: url });
+    setIsSaving(true);
+    try {
+      const saved = await updateSettings({ background_image: url });
+      if ((saved.background_image || "") !== url) throw new Error("Image URL was not saved");
+      setBackgroundImage(url);
+      toast({ title: url ? "Background image saved" : "Background image removed" });
+    } catch {
+      toast({ title: "Background image couldn’t be saved", description: "Your previous image is unchanged. Try again.", variant: "destructive" });
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleBgImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -562,15 +573,38 @@ const DashboardAppearance = () => {
 
   // ── New feature handlers ──
   const handleLayoutMode = async (mode: string) => {
-    if (mode === layoutMode || isSaving || appearanceLoading) return;
+    if (mode === layoutMode || isSaving || isUploadingBgImage || appearanceLoading) return;
     setIsSaving(true);
     try {
       const saved = await updateSettings({ layout_mode: mode });
       if (saved.layout_mode !== mode) throw new Error("Layout was not saved");
       setLayoutMode(mode);
+      setBusinessColorDraft({});
       toast({ title: "Layout saved", description: "Your public profile now uses this layout." });
     } catch {
       toast({ title: "Layout couldn’t be saved", description: "Your previous layout is still selected. Try again.", variant: "destructive" });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const saveBusinessColors = async () => {
+    if (isSaving || isUploadingBgImage || appearanceLoading || Object.keys(businessColorDraft).length === 0) return;
+    setIsSaving(true);
+    try {
+      const saved = await updateSettings(businessColorDraft);
+      for (const [field] of Object.entries(businessColorDraft)) {
+        const key = field as keyof BusinessColorDraft;
+        if (businessHex(saved[key]) !== businessHex(businessColorDraft[key])) throw new Error("Business colours were not saved");
+      }
+      const visible = businessAppearance(saved);
+      if (visible.pageColor) setBackgroundColor(visible.pageColor);
+      if (visible.badgeColor) setButtonColor(visible.badgeColor);
+      if (visible.accentColor) setTitleColor(visible.accentColor);
+      setBusinessColorDraft({});
+      toast({ title: "Business colours saved" });
+    } catch {
+      toast({ title: "Colours couldn’t be saved", description: "Your public profile is unchanged. Try again.", variant: "destructive" });
     } finally {
       setIsSaving(false);
     }
@@ -757,10 +791,18 @@ const DashboardAppearance = () => {
     isActive: link.is_active ?? true,
   }));
 
+  const businessFields = {
+    background_color: settings?.background_color,
+    button_color: settings?.button_color,
+    title_color: settings?.title_color,
+    background_image: settings?.background_image,
+    ...businessColorDraft,
+  };
   const businessPreview = layoutMode === BUSINESS_PROFILE_LAYOUT && (
-    <BusinessProfile preview username={username} name={fullName} bio={bio} avatarUrl={profile?.avatar_url || undefined}
-      socials={profile?.social_links as Parameters<typeof BusinessProfile>[0]["socials"]} links={links}
-      featuredIds={settings?.featured_link_ids ?? undefined} />
+    <BusinessProfile preview username={username} name={fullName} bio={profile?.bio || undefined} avatarUrl={profile?.avatar_url || undefined}
+      socials={businessProfileSocials(profile?.social_links, links)} links={links}
+      featuredIds={settings?.featured_link_ids ?? undefined} {...businessAppearance(businessFields)}
+      publicEmail={businessPublicEmail(profile?.social_links?.business_contact_email)} />
   );
 
   return (
@@ -1181,7 +1223,7 @@ const DashboardAppearance = () => {
                           key={mode.id}
                           type="button"
                           aria-pressed={layoutMode === mode.id}
-                          disabled={isSaving || appearanceLoading}
+                          disabled={isSaving || isUploadingBgImage || appearanceLoading}
                           onClick={() => handleLayoutMode(mode.id)}
                           className={`p-4 rounded-xl border-2 transition-all text-left ${
                             layoutMode === mode.id
@@ -1214,10 +1256,44 @@ const DashboardAppearance = () => {
                   </div>
 
                   {businessPreview && (
-                    <div>
-                      <p className="mb-3 text-sm text-muted-foreground">Business Profile uses its own palette and card style. Your other design choices are kept when you switch back.</p>
+                    <section aria-labelledby="business-look-heading" className="space-y-4 rounded-xl border border-border p-4">
+                      <div>
+                        <h3 id="business-look-heading" className="font-semibold text-foreground">Business Profile appearance</h3>
+                        <p className="mt-1 text-sm text-muted-foreground">Preview your colours before saving. Your page, badge and accent colours reuse your saved background, button and title colours.</p>
+                      </div>
+                      <div className="grid gap-3 sm:grid-cols-3">
+                        {BUSINESS_COLOR_CONTROLS.map(({ field, label, fallback }) => {
+                          const selected = businessHex(businessFields[field]);
+                          return <label key={field} className="flex min-h-11 items-center gap-2 text-sm font-medium text-foreground">
+                            <input type="color" value={selected || fallback} disabled={isSaving || appearanceLoading}
+                              className="h-9 w-9 shrink-0 rounded border border-border"
+                              onChange={event => {
+                                const color = businessHex(event.target.value);
+                                if (color) setBusinessColorDraft(current => ({ ...current, [field]: color }));
+                              }} />
+                            {label}
+                          </label>;
+                        })}
+                      </div>
+                      <Button type="button" variant="outline" disabled={isSaving || isUploadingBgImage || appearanceLoading || Object.keys(businessColorDraft).length === 0}
+                        onClick={() => void saveBusinessColors()}>Save business colours</Button>
+                      <div className="space-y-2 border-t border-border pt-4">
+                        <p className="text-sm font-medium text-foreground">Business background image</p>
+                        <p className="text-xs text-muted-foreground">Optional. The page colour stays underneath it. An uploaded image is public and is also available in Wallpaper.</p>
+                        <input type="file" ref={bgImageInputRef} hidden aria-label="Business background image file"
+                          accept="image/jpeg,image/png,image/webp,image/gif" onChange={handleBgImageUpload} />
+                        <div className="flex flex-wrap gap-2">
+                          <Button type="button" variant="outline" disabled={isUploadingBgImage || isSaving || appearanceLoading}
+                            onClick={() => bgImageInputRef.current?.click()}><Upload aria-hidden="true" className="mr-2 size-4" />
+                            {isUploadingBgImage ? "Uploading…" : backgroundImage ? "Change background image" : "Upload background image"}
+                          </Button>
+                          {backgroundImage && <Button type="button" variant="ghost" disabled={isUploadingBgImage || isSaving}
+                            onClick={() => void handleBackgroundImage("")}>Remove image</Button>}
+                        </div>
+                        <p className="text-xs text-muted-foreground">JPG, PNG, WebP or GIF. Up to 5 MB.</p>
+                      </div>
                       <div className="lg:hidden">{businessPreview}</div>
-                    </div>
+                    </section>
                   )}
 
                   {/* Link Animations */}

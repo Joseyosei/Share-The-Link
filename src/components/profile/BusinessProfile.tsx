@@ -1,5 +1,5 @@
-import { ArrowUpRight, BriefcaseBusiness, Image as ImageIcon } from "lucide-react";
-import { useRef, useState } from "react";
+import { ArrowUpRight, Copy, Github, Globe, Image as ImageIcon, Instagram, Linkedin, Mail, Music2, MoveDiagonal2, X, Youtube } from "lucide-react";
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { businessDestination, businessSocials, organizeBusinessLinks, type BusinessProfileLink } from "@/lib/business-profile";
 import "./business-profile.css";
 
@@ -12,80 +12,165 @@ interface BusinessProfileProps {
   links: readonly BusinessProfileLink[];
   featuredIds?: readonly string[];
   dark?: boolean;
+  light?: boolean;
   preview?: boolean;
+  pageColor?: string;
+  badgeColor?: string;
+  accentColor?: string;
+  backgroundImage?: string;
+  publicEmail?: string;
   onVisit?: (id: string) => void;
 }
 
-export function BusinessProfile({ name, username, bio, avatarUrl, socials, links, featuredIds, dark, preview, onVisit }: BusinessProfileProps) {
+const iconBySocial = { Instagram, TikTok: Music2, YouTube: Youtube, LinkedIn: Linkedin, X, GitHub: Github, Website: Globe };
+const color = (value: string | undefined, fallback: string) => /^#[0-9a-f]{6}$/i.test(value || "") ? value! : fallback;
+function foreground(hex: string) {
+  const [r, g, b] = [1, 3, 5].map(i => {
+    const n = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return n <= .04045 ? n / 12.92 : ((n + .055) / 1.055) ** 2.4;
+  });
+  return .2126 * r + .7152 * g + .0722 * b > .179 ? "#000000" : "#ffffff";
+}
+const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
+type Offset = { x: number; y: number };
+type Drag = { id: number; x: number; y: number; startScale: number; type: "move" | "resize" };
+const defaultWall = "/images/business-bridge-dusk.webp";
+
+export function BusinessProfile({
+  name, username, bio, avatarUrl, socials, links, featuredIds, dark, light, preview,
+  pageColor, badgeColor, accentColor, backgroundImage, publicEmail, onVisit,
+}: BusinessProfileProps) {
   const { featured, groups } = organizeBusinessLinks(links, featuredIds);
   const socialLinks = businessSocials(socials);
   const featuredTitle = featured.every(link => link.link_group?.trim().toLowerCase() === "featured in") ? "Featured in" : "Featured links";
-  const initials = Array.from(name.trim().split(/\s+/).slice(0, 2).map(word => Array.from(word)[0] || "").join("")).join("").toLocaleUpperCase();
+  const initials = name.trim().split(/\s+/).slice(0, 2).map(word => Array.from(word)[0] || "").join("").toLocaleUpperCase();
   const avatar = businessDestination(avatarUrl);
-  const badge = useRef<HTMLSpanElement>(null);
+  const email = typeof publicEmail === "string" && /^[a-z0-9.!#$%&'*+\/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(publicEmail) && publicEmail.length <= 160 ? publicEmail : "";
+  const contact = [...groups.values()].flat().find(link => /^contact(?:\b|$)|^email(?:\b|$)/i.test(link.title.trim()));
+  const wallpaper = businessDestination(backgroundImage)?.href || defaultWall;
+  const page = light ? "#edf2f7" : dark ? "#091017" : color(pageColor, "#101823");
+  const badge = light ? "#242d38" : dark ? "#10141a" : color(badgeColor, "#111316");
+  const accent = light ? "#314968" : dark ? "#a7c1df" : color(accentColor, "#aebfd6");
+  const style = {
+    "--bp-page": page, "--bp-ink": foreground(page), "--bp-badge": badge, "--bp-badge-ink": foreground(badge),
+    "--bp-accent": accent, "--bp-wall": 'url(' + JSON.stringify(wallpaper) + ')',
+  } as CSSProperties;
+  const rig = useRef<HTMLDivElement>(null);
+  const snow = useRef(0);
+  const drag = useRef<Drag | null>(null);
+  const at = useRef<Offset>({ x: 0, y: 0 });
+  const [offset, setOffset] = useState(at.current);
+  const [scale, setScale] = useState(1);
   const [badAvatar, setBadAvatar] = useState<string>();
-  const drag = useRef<{ id: number; x: number; y: number } | null>(null);
-  const swing = useRef<Animation | null>(null);
-  const canMove = () => !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const [copied, setCopied] = useState("");
+  const moveTo = (next: Offset) => { at.current = next; setOffset(next); };
+  const reduce = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  useEffect(() => () => cancelAnimationFrame(snow.current), []);
 
+  function release(from = at.current) {
+    cancelAnimationFrame(snow.current);
+    if (reduce() || (!from.x && !from.y)) { moveTo({ x: 0, y: 0 }); return; }
+    const start = performance.now();
+    function tick(time: number) {
+      const t = (time - start) / 1000;
+      const spring = Math.exp(-7 * t) * Math.cos(14 * t);
+      if (t > .68) { moveTo({ x: 0, y: 0 }); return; }
+      moveTo({ x: from.x * spring, y: from.y * spring });
+      snow.current = requestAnimationFrame(tick);
+    }
+    snow.current = requestAnimationFrame(tick);
+  }
+  function pointerDown(event: ReactPointerEvent<HTMLButtonElement>, type: Drag["type"]) {
+    if (!event.isPrimary || event.button !== 0) return;
+    cancelAnimationFrame(snow.current);
+    if (type === "move") moveTo({ x: 0, y: 0 });
+    drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, startScale: scale, type };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+  function pointerMove(event: ReactPointerEvent<HTMLButtonElement>) {
+    const active = drag.current;
+    if (active?.id !== event.pointerId) return;
+    const x = event.clientX - active.x;
+    const y = event.clientY - active.y;
+    if (active.type === "resize") {
+      setScale(clamp(active.startScale + (x + y) / 350, .78, 1.18));
+      return;
+    }
+    const width = rig.current?.clientWidth ?? 300;
+    const side = Math.max(24, Math.min(145, (width - 146) / 2));
+    moveTo({ x: clamp(x * .88, -side, side), y: clamp(y * .78, -40, 110) });
+  }
+  function pointerEnd(event: ReactPointerEvent<HTMLButtonElement>) {
+    if (drag.current?.id !== event.pointerId) return;
+    const moving = drag.current.type === "move";
+    drag.current = null;
+    if (moving) release();
+  }
+
+  const cord = `M 0 0 Q ${offset.x * .12} 67 ${offset.x} ${Math.max(108, 148 + offset.y)}`;
+  const transform = `translate(${offset.x}px,${offset.y}px) rotate(${clamp(offset.x / 8, -15, 15)}deg) scale(${scale})`;
   return (
-    <div className="stl-business-profile" data-dark={dark || undefined} data-preview={preview || undefined}>
+    <div className="stl-business-profile" style={style} data-dark={dark || undefined} data-light={light || undefined} data-preview={preview || undefined}>
+      <div className="stl-business-wallpaper" aria-hidden="true" />
       <header className="stl-business-hero">
-        <div className="stl-business-badge-stage">
-          <button type="button" aria-label="Swing profile badge" className="stl-business-badge-trigger"
-            onPointerDown={event => {
-              if (event.pointerType !== "mouse" || event.button !== 0 || !canMove()) return;
-              swing.current?.cancel();
-              drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
-              event.currentTarget.setPointerCapture(event.pointerId);
-            }}
-            onPointerMove={event => {
-              if (drag.current?.id !== event.pointerId || !badge.current) return;
-              const dx = Math.max(-35, Math.min(35, event.clientX - drag.current.x));
-              const dy = Math.max(-10, Math.min(26, event.clientY - drag.current.y));
-              badge.current.style.transform = `translate(${dx * 0.5}px, ${dy}px) rotate(${dx * 0.4 - 5}deg)`;
-            }}
-            onLostPointerCapture={() => {
-              drag.current = null;
-              badge.current?.style.removeProperty("transform");
-            }}
-            onClick={() => {
-              if (!canMove() || !badge.current?.animate) return;
-              swing.current?.cancel();
-              swing.current = badge.current.animate(
-                [{ transform: "rotate(-5deg)" }, { transform: "rotate(11deg) translateY(5px)" }, { transform: "rotate(-9deg)" }, { transform: "rotate(-5deg)" }],
-                { duration: 610, easing: "ease-out" },
-              );
-            }}>
-            <span className="stl-business-badge" ref={badge} aria-hidden="true">
-              <span className="stl-business-lanyard" />
-              <span className="stl-business-badge-face">
-                <span className="stl-business-badge-label"><BriefcaseBusiness size={13} /> PROFILE PASS</span>
-                <span className="stl-business-portrait">
-                  {avatar && badAvatar !== avatar.href ? (
-                    <img src={avatar.href} alt="" onError={() => setBadAvatar(avatar.href)} draggable={false} />
-                  ) : initials}
-                </span>
-                <span className="stl-business-badge-handle">@{username}</span>
+        {!preview && <h1 className="sr-only">{name}</h1>}
+        <div ref={rig} className="stl-business-rig">
+          <svg className="stl-business-cord" width="4" height="2" aria-hidden="true" overflow="visible">
+            <path d={cord} className="stl-business-cord-shadow" />
+            <path d={cord} className="stl-business-cord-band" />
+            <path d={cord} className="stl-business-cord-seam" />
+          </svg>
+          <div className="stl-business-badge-object" style={{ transform }} data-scale={scale.toFixed(2)}>
+            <span className="stl-business-metal" aria-hidden="true" />
+            <button type="button" className="stl-business-badge-face" aria-label="Drag or swing profile badge"
+              onPointerDown={e => pointerDown(e, "move")} onPointerMove={pointerMove} onPointerUp={pointerEnd}
+              onPointerCancel={pointerEnd} onLostPointerCapture={pointerEnd}
+              onClick={e => { if (e.detail === 0 && !reduce()) release({ x: 26, y: 12 }); }}>
+              <span className="stl-business-badge-top" aria-hidden="true"><span>SHARE THE LINK</span><span>BUSINESS</span></span>
+              <span className="stl-business-portrait" aria-hidden="true">
+                {avatar && badAvatar !== avatar.href
+                  ? <img src={avatar.href} alt="" onError={() => setBadAvatar(avatar.href)} draggable={false} />
+                  : <span>{initials || "STL"}</span>}
               </span>
-            </span>
-          </button>
+              <span className="stl-business-signature"><span>{name}</span><small>@{username}</small></span>
+            </button>
+            <button type="button" className="stl-business-grip" title="Drag to resize the badge" aria-label="Resize profile badge"
+              onPointerDown={e => pointerDown(e, "resize")} onPointerMove={pointerMove} onPointerUp={pointerEnd}
+              onPointerCancel={pointerEnd} onLostPointerCapture={pointerEnd}
+              onKeyDown={e => {
+                if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home"].includes(e.key)) return;
+                e.preventDefault();
+                e.stopPropagation();
+                setScale(current => e.key === "Home" ? 1 : clamp(current + (e.key === "ArrowLeft" || e.key === "ArrowDown" ? -.06 : .06), .78, 1.18));
+              }}
+              onClick={e => { if (e.detail === 0) setScale(current => current >= 1.17 ? 1 : clamp(current + .06, .78, 1.18)); }}>
+              <MoveDiagonal2 size={17} aria-hidden="true" />
+            </button>
+          </div>
         </div>
-        <div className="stl-business-identity">
-          <span className="stl-business-eyebrow">BUSINESS PROFILE</span>
-          {preview ? <p className="stl-business-name">{name}</p> : <h1 className="stl-business-name">{name}</h1>}
-          {bio && <p className="stl-business-bio">{bio}</p>}
-          {socialLinks.length > 0 && (
-            <ul aria-label="Social and website links" className="stl-business-socials">
-              {socialLinks.map(({ label, href }) => (
-                <li key={label}>{preview ? <span>{label}</span> : <a href={href} target="_blank" rel="noopener noreferrer">{label}<ArrowUpRight size={13} aria-hidden="true" /></a>}</li>
-              ))}
-            </ul>
-          )}
-        </div>
+        {socialLinks.length > 0 && <ul aria-label="Social and website links" className="stl-business-socials">
+          {socialLinks.map(({ label, href }) => {
+            const Icon = iconBySocial[label as keyof typeof iconBySocial] || Globe;
+            return <li key={label}>{preview ? <span title={label}><Icon aria-hidden="true" size={22} /></span> :
+              <a href={href} title={label} aria-label={label} target="_blank" rel="noopener noreferrer"><Icon aria-hidden="true" size={22} /></a>}</li>;
+          })}
+        </ul>}
+        {email ? <div className="stl-business-contact">
+          {preview ? <span>{email}</span> : <>
+            <a href={`mailto:${encodeURIComponent(email).replace(/%40/g, "@")}`}>{email}</a>
+            <button type="button" aria-label="Copy email address" onClick={async () => {
+              try { await navigator.clipboard.writeText(email); setCopied("Email copied"); }
+              catch { setCopied("Couldn’t copy. Use the email link instead."); }
+            }}><Copy size={18} aria-hidden="true" /></button><Mail size={18} aria-hidden="true" />
+          </>}
+        </div> : contact && <div className="stl-business-contact">
+          {preview ? <span>{contact.title}</span> : <a href={contact.destination.href} target="_blank" rel="noopener noreferrer" onClick={() => onVisit?.(contact.id)}>{contact.title}<ArrowUpRight size={17} aria-hidden="true" /></a>}
+        </div>}
+        <span className="sr-only" role="status">{copied}</span>
+        {bio && <p className="stl-business-bio">{bio}</p>}
       </header>
       {featured.length > 0 && (
-        <section className="stl-business-section">
+        <section className="stl-business-section stl-business-press">
           <h2>{featuredTitle}</h2>
           <ul className="stl-business-rail">
             {featured.map(link => {
