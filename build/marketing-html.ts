@@ -45,6 +45,14 @@ export const marketingPages: Record<string, Page> = {
   "/login": { title: "Log In | Share The Link", description: "Log in to manage your Share The Link account.", noindex: true },
 };
 
+export const standaloneMarketingPages = { "/tools/qr-code-generator": "qr-generator.html" } as const;
+
+function standaloneFilename(pathname: string) {
+  return Object.hasOwn(standaloneMarketingPages, pathname)
+    ? standaloneMarketingPages[pathname as keyof typeof standaloneMarketingPages]
+    : undefined;
+}
+
 function marketingPathname(url: string) {
   return new URL(url, origin).pathname.replace(/\/$/, "") || "/";
 }
@@ -98,15 +106,16 @@ export function renderMarketingHtml(html: string, pathname: string, page: Page) 
       <h1>${escapeHtml(page.heading || page.title.split(" | ")[0])}</h1>
       <p>${description}</p>
       <p>Enable JavaScript to use Share The Link.</p>
-      <nav aria-label="Share The Link"><a href="/">Home</a> · <a href="/features">Features</a> · <a href="/pricing">Pricing</a> · <a href="/templates">Templates</a> · <a href="/signup">Sign up</a></nav>
+      <nav aria-label="Share The Link"><a href="/">Home</a> · <a href="/features">Features</a> · <a href="/pricing">Pricing</a> · <a href="/templates">Templates</a> · <a href="/signup">Sign up</a> · <a href="/tools/qr-code-generator">Free QR code generator</a></nav>
     </noscript>`;
   return html.replace("<title>Share The Link</title>", `<title>${title}</title>`)
     .replace(headMarker, () => head).replace(fallbackMarker, () => fallback);
 }
 
 export function renderMarketingSitemap(pages = marketingPages) {
-  const urls = Object.entries(pages).filter(([, page]) => !page.noindex)
-    .map(([pathname]) => `  <url><loc>${origin}${pathname}</loc></url>`).join("\n");
+  const listedPaths = Object.entries(pages).filter(([, page]) => !page.noindex).map(([pathname]) => pathname);
+  const urls = [...listedPaths, ...Object.keys(standaloneMarketingPages)]
+    .map((pathname) => `  <url><loc>${origin}${pathname}</loc></url>`).join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
 }
 
@@ -119,11 +128,23 @@ export function marketingHtml(): Plugin {
       return Object.hasOwn(marketingPages, pathname) ?
         renderMarketingHtml(html, pathname, marketingPages[pathname]) : html;
     },
+    configureServer(server) {
+      server.middlewares.use((req, _res, next) => {
+        if (req.url && (req.method === "GET" || req.method === "HEAD")) {
+          const filename = standaloneFilename(marketingPathname(req.url));
+          if (filename) req.url = "/" + filename;
+        }
+        next();
+      });
+    },
     configurePreviewServer(server) {
       server.middlewares.use((req, _res, next) => {
         if (req.url && (req.method === "GET" || req.method === "HEAD")) {
           const pathname = marketingPathname(req.url);
-          if (Object.hasOwn(marketingPages, pathname)) {
+          const standalone = standaloneFilename(pathname);
+          if (standalone) {
+            req.url = "/" + standalone;
+          } else if (Object.hasOwn(marketingPages, pathname)) {
             req.url = "/" + marketingFilename(pathname);
           } else if (!extname(pathname) && !pathname.startsWith("/api/")) {
             req.url = "/spa.html";
