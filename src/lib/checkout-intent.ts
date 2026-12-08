@@ -12,7 +12,7 @@ export function readCheckoutIntent(params: URLSearchParams): CheckoutIntent | nu
   const [interval] = intervals;
   if (plans.length !== 1 || (plan !== "pro" && plan !== "business")) return null;
   if (intervals.length > 1 || (interval !== undefined && interval !== "monthly" && interval !== "yearly")) return null;
-  return { plan, interval: interval ?? "monthly" };
+  return { plan, interval: interval === "yearly" ? "yearly" : "monthly" };
 }
 
 // This is display/navigation state only. Checkout still authenticates the buyer and prices the plan server-side.
