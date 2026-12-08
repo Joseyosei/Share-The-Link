@@ -2,10 +2,13 @@ import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { checkoutIntentPath, readCheckoutIntent } from "@/lib/checkout-intent";
 
 const AuthCallback = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const checkoutIntent = readCheckoutIntent(searchParams);
+  const loginPath = checkoutIntent ? checkoutIntentPath("/login", checkoutIntent) : "/login";
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -21,8 +24,10 @@ const AuthCallback = () => {
           throw new Error(errorDescription || errorParam);
         }
 
-        // If there's a code, exchange it for a session (PKCE flow)
-        if (code) {
+        // The browser client already exchanges a signup confirmation code during initialization.
+        // Keep the existing behavior for other callback paths.
+        const intent = readCheckoutIntent(searchParams);
+        if (code && !intent) {
           const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
           if (exchangeError) {
             throw exchangeError;
@@ -74,7 +79,11 @@ const AuthCallback = () => {
             });
           }
 
-          window.location.href = "/dashboard";
+          if (intent) window.location.replace(checkoutIntentPath("/pricing", intent));
+          else window.location.href = "/dashboard";
+        } else if (intent) {
+          // A different browser may not have the signup PKCE verifier.
+          window.location.replace(checkoutIntentPath("/login", intent));
         } else {
           // No session and no code - authentication failed
           setError("Authentication failed. Please try again.");
@@ -96,7 +105,7 @@ const AuthCallback = () => {
           <h1 className="text-2xl font-bold text-foreground mb-4">Authentication Error</h1>
           <p className="text-muted-foreground mb-6">{error}</p>
           <button
-            onClick={() => navigate("/login")}
+            onClick={() => navigate(loginPath)}
             className="px-6 py-3 gradient-button text-primary-foreground rounded-xl font-semibold hover:opacity-90 transition-opacity"
           >
             Back to Login

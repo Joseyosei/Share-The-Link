@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { PRICING_PLANS } from "@/lib/stripe-products";
 import { authFetch } from "@/lib/auth-fetch";
+import { checkoutIntentPath } from "@/lib/checkout-intent";
 
 export type SubscriptionTier = "free" | "pro" | "business" | "enterprise";
 
@@ -91,7 +92,9 @@ export function useSubscription() {
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) {
-        window.location.assign("/login?next=pricing");
+        window.location.assign(planId === "enterprise"
+          ? "/login?next=pricing"
+          : checkoutIntentPath("/login", { plan: planId, interval }));
         return;
       }
       const resp = await authFetch("/api/create-subscription-checkout", {

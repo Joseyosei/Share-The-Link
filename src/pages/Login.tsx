@@ -6,6 +6,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Logo } from "@/components/Logo";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
+import { checkoutIntentPath, readCheckoutIntent } from "@/lib/checkout-intent";
 
 const Login = () => {
   const navigate = useNavigate();
@@ -18,17 +19,19 @@ const Login = () => {
   const [formData, setFormData] = useState({ email: "", password: "" });
   const [error, setError] = useState("");
 
-  const getRedirectUrl = () => {
-    if(new URLSearchParams(location.search).get("next")==="pricing")return "/pricing";
-    return (location.state as { from?: { pathname: string } })?.from?.pathname || "/dashboard";
-  };
+  const params = new URLSearchParams(location.search);
+  const returningToPricing = params.get("next") === "pricing";
+  const checkoutIntent = returningToPricing ? readCheckoutIntent(params) : null;
+  const redirectUrl = checkoutIntent ? checkoutIntentPath("/pricing", checkoutIntent)
+    : returningToPricing ? "/pricing"
+    : (location.state as { from?: { pathname: string } })?.from?.pathname || "/dashboard";
 
   // Redirect if already signed in
   useEffect(() => {
     if (isSignedIn) {
-      navigate(getRedirectUrl(), { replace: true });
+      navigate(redirectUrl, { replace: true });
     }
-  }, [isSignedIn, navigate, location]);
+  }, [isSignedIn, navigate, redirectUrl]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -62,7 +65,7 @@ const Login = () => {
 
       if (data.session) {
         toast({ title: "Welcome back!", description: "You've successfully logged in." });
-        window.location.href = getRedirectUrl();
+        window.location.href = redirectUrl;
       }
     } catch (err) {
       console.error("Login error:", err);
@@ -102,7 +105,7 @@ const Login = () => {
           <h1 className="text-3xl font-bold text-foreground mb-2">Welcome back</h1>
           <p className="text-muted-foreground mb-6">
             Don't have an account?{" "}
-            <Link to="/signup" className="text-primary font-medium hover:underline">
+            <Link to={checkoutIntent ? checkoutIntentPath("/signup", checkoutIntent) : "/signup"} className="text-primary font-medium hover:underline">
               Sign up
             </Link>
           </p>

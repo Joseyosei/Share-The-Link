@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Check } from "lucide-react";
 import { PLAN_POLICY } from "@/lib/plan-policy";
 import { useSubscription } from "@/hooks/useSubscription";
 import { trackFounderEvent } from "@/lib/track-founder-event";
+import { useAuth } from "@/contexts/AuthContext";
+import { readCheckoutIntent } from "@/lib/checkout-intent";
 
 const planFeatures = {
   free: ["Public bio page", "Unlimited basic links", "Free profile themes", "QR code generator"],
@@ -17,7 +19,11 @@ const fmt = new Intl.NumberFormat("en-GB", { style:"currency", currency:"GBP" })
 
 export const Pricing = () => {
   const live = ["sharethelink.app", "www.sharethelink.app"].includes(window.location.hostname);
-  const [interval, setInterval] = useState<"monthly"|"yearly">("monthly");
+  const { pathname, search } = useLocation();
+  const intent = pathname === "/pricing" ? readCheckoutIntent(new URLSearchParams(search)) : null;
+  const [interval, setInterval] = useState<"monthly"|"yearly">(live ? "monthly" : intent?.interval ?? "monthly");
+  const { isSignedIn } = useAuth();
+  const selectedPlan = intent && PLAN_POLICY[intent.plan];
   const { startCheckout, checkoutLoading, subscription, loading, openCustomerPortal } = useSubscription();
   const ref = useRef<HTMLElement>(null);
 
@@ -43,6 +49,14 @@ export const Pricing = () => {
             {(["monthly","yearly"] as const).map(option => <Button key={option} variant={interval===option?"default":"outline"} aria-pressed={interval===option} onClick={()=>setInterval(option)}>{option==="monthly"?"Monthly":"Annual test"}</Button>)}
           </div>}
         </div>
+        {intent && selectedPlan && isSignedIn && !subscription.subscribed && !subscription.complimentary && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary bg-card p-4">
+            <p><strong>{selectedPlan.name} selected</strong> · {fmt.format(selectedPlan[interval])}/{interval === "monthly" ? "month" : "year"}</p>
+            <Button disabled={checkoutLoading || loading} onClick={() => void startCheckout(intent.plan, interval)}>
+              Continue to Stripe
+            </Button>
+          </div>
+        )}
         <div className="grid gap-4 md:grid-cols-3">
           {tiers.map(tier => {
             const plan = PLAN_POLICY[tier];
