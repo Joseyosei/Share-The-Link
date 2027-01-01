@@ -12,7 +12,7 @@ on:
       - 'src/lib/auto-reply-draft.ts'
       - 'api/send-team-invite.ts'
       - 'supabase/functions/send-booking-email/index.ts'
-      - 'supabase/migrations/20270101015200_free_booking_request_preview.sql'
+      - 'docs/sql/free-booking-request-preview.sql'
       - 'tests/stage3-reliability.test.ts'
       - 'tests/sql/free-booking*'
       - '.github/workflows/stage3-reliability-checks.yml'

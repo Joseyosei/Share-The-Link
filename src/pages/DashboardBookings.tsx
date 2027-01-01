@@ -138,8 +138,8 @@ const DashboardBookings = () => {
           const newBooking = payload.new as Booking;
           setBookings((prev) => [newBooking, ...prev]);
           toast({
-            title: "New Booking!",
-            description: `${newBooking.client_name} just booked a session for ${new Date(newBooking.booking_date).toLocaleDateString()}.`,
+            title: newBooking.status === "pending" ? "New booking request" : "Booking record added",
+            description: `${newBooking.client_name} · ${newBooking.booking_date} · ${newBooking.status}.`,
           });
         }
       )

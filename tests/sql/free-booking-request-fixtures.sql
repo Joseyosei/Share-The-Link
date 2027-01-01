@@ -10,7 +10,7 @@ grant usage on schema auth to anon, authenticated, service_role;
 grant usage on schema public to anon, authenticated, service_role;
 \ir ../../scripts/create-booking-tables.sql
 grant select,insert,update,delete on all tables in schema public to anon,authenticated,service_role;
-\ir ../../supabase/migrations/20270101015200_free_booking_request_preview.sql
+\ir ../../docs/sql/free-booking-request-preview.sql
 
 insert into auth.users values ('00000000-0000-4000-8000-000000000001'),('00000000-0000-4000-8000-000000000002');
 insert into public.booking_services(id,creator_id,title,duration,price,currency) values

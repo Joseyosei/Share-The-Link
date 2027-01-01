@@ -213,12 +213,12 @@ const DashboardAutoReply = () => {
             </CardContent>
           </Card>
 
-          {!loading && !dbAvailable && <div role="alert" className="rounded-xl border border-destructive/30 p-4 mb-6">Draft storage is unavailable. No draft has been saved or loaded. <Button variant="outline" onClick={fetchRules} size="sm">Retry</Button></div>}
+          {!loading && !dbAvailable && <div role="alert" className="rounded-xl border border-destructive/30 p-4 mb-6">Draft storage is unavailable. Existing drafts could not be loaded. No changes were made. <Button variant="outline" onClick={fetchRules} size="sm">Retry</Button></div>}
           {/* Stats */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
             <Card>
               <CardContent className="p-3 sm:p-4 text-center">
-                <p className="text-2xl font-bold">{rules.length}</p>
+                <p className="text-2xl font-bold">{dbAvailable ? rules.length : "—"}</p>
                 <p className="text-xs text-muted-foreground">Saved drafts</p>
               </CardContent>
             </Card>
@@ -230,13 +230,13 @@ const DashboardAutoReply = () => {
             </Card>
             <Card>
               <CardContent className="p-3 sm:p-4 text-center">
-                <p className="text-2xl font-bold text-purple-600">{rules.filter(r => r.platform === "instagram").length}</p>
+                <p className="text-2xl font-bold text-purple-600">{dbAvailable ? rules.filter(r => r.platform === "instagram").length : "—"}</p>
                 <p className="text-xs text-muted-foreground">Instagram</p>
               </CardContent>
             </Card>
             <Card>
               <CardContent className="p-3 sm:p-4 text-center">
-                <p className="text-2xl font-bold text-green-500">{rules.filter(r => r.platform === "whatsapp").length}</p>
+                <p className="text-2xl font-bold text-green-500">{dbAvailable ? rules.filter(r => r.platform === "whatsapp").length : "—"}</p>
                 <p className="text-xs text-muted-foreground">WhatsApp</p>
               </CardContent>
             </Card>
@@ -360,7 +360,7 @@ const DashboardAutoReply = () => {
                         setFormKeyword(template.keyword);
                         setFormReply(template.reply);
                         setFormMatchType("contains");
-                                            setFormIncludeLink(true);
+                        setFormIncludeLink(true);
                         setEditingRule(null);
                         setShowModal(true);
                       }}

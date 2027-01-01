@@ -27,6 +27,7 @@ const DashboardTipJar = () => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState(false);
+  const [configError, setConfigError] = useState(false);
 
   useEffect(() => {
     fetchSettings();
@@ -37,12 +38,13 @@ const DashboardTipJar = () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
 
-      const { data: settings } = await supabase
+      const { data: settings, error: settingsError } = await supabase
         .from("tip_settings")
         .select("*")
         .eq("user_id", user.id)
-        .single();
+        .maybeSingle();
 
+      if (settingsError) setConfigError(true);
       if (settings) {
         setIsEnabled(settings.is_enabled || false);
         setCustomMessage(settings.custom_message || "Support my work!");
@@ -61,6 +63,7 @@ const DashboardTipJar = () => {
       setTips((tipsData || []) as TipRecord[]);
     } catch (err) {
       setLoadError(true);
+      setConfigError(true);
       console.error("Tip records unavailable", err);
     } finally {
       setLoading(false);
@@ -68,15 +71,16 @@ const DashboardTipJar = () => {
   };
 
   const handleSave = async () => {
+    if (configError || loading || saving) return;
     setSaving(true);
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
 
-      const amounts = suggestedAmounts
-        .split(",")
-        .map((a) => parseInt(a.trim()))
-        .filter((a) => !isNaN(a) && a > 0);
+      const inputs = suggestedAmounts.split(",").map(a => a.trim());
+      if (inputs.length < 1 || inputs.length > 4 || inputs.some(a => !/^\d{1,4}$/.test(a) || Number(a) < 1)) throw Error("Enter 1–4 positive whole-number amounts.");
+      const amounts = inputs.map(Number);
+      if (!["GBP","USD","EUR"].includes(currency)) throw Error("Unsupported currency.");
 
       const payload = {
         user_id: user.id,
@@ -88,30 +92,26 @@ const DashboardTipJar = () => {
       };
 
       // Try update first (existing row)
-      const { data: existing } = await supabase
+      const { data: existing, error: lookupError } = await supabase
         .from("tip_settings")
         .select("id")
         .eq("user_id", user.id)
-        .single();
+        .maybeSingle();
+      if (lookupError) throw lookupError;
 
-      let error;
+      let result;
       if (existing) {
-        ({ error } = await supabase
-          .from("tip_settings")
-          .update(payload)
-          .eq("user_id", user.id));
+        result = await supabase.from("tip_settings").update(payload).eq("user_id", user.id).select("id").maybeSingle();
       } else {
-        ({ error } = await supabase
-          .from("tip_settings")
-          .insert(payload));
+        result = await supabase.from("tip_settings").insert(payload).select("id").single();
       }
 
-      if (error) throw error;
-      toast({ title: "Saved!", description: "Tip jar settings updated." });
+      if (result.error || !result.data?.id) throw result.error || Error("No saved configuration was returned.");
+      toast({ title: "Configuration saved", description: "Tip collection remains unavailable." });
     } catch (err: any) {
       console.error("Tip jar save error:", err);
       const msg = err?.message?.includes("does not exist")
-        ? "Tip settings table not set up. Run the SQL migration in Supabase."
+        ? "Tip settings are not configured. Contact support."
         : err?.message || "Failed to save settings";
       toast({ title: "Error", description: msg, variant: "destructive" });
     } finally {
@@ -140,11 +140,12 @@ const DashboardTipJar = () => {
                 Prepare your tip jar settings while payment collection is unavailable.
               </p>
             </div>
-            <Button onClick={handleSave} disabled={saving}>
+            <Button onClick={handleSave} disabled={saving || configError || loading}>
               {saving ? "Saving..." : "Save configuration"}
             </Button>
           </div>
 
+          {configError && <p role="alert" className="text-sm text-destructive mb-4">Tip configuration could not be loaded. Saving is disabled until it can be loaded.</p>}
           <div className="grid lg:grid-cols-2 gap-8">
             {/* Settings */}
             <div className="space-y-6">
