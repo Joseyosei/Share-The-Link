@@ -29,5 +29,5 @@ jobs:
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f tests/stream-tip-pause-fixture.sql
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f scripts/pause-unverified-stream-tips.sql
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f tests/stream-tip-pause-assertions.sql
-      - run: npm ci
+      - run: npm install --no-audit --no-fund
       - run: npm run build
