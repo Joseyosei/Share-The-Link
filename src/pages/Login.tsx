@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { Mail, Lock, Eye, EyeOff, ArrowLeft, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { AppleAuthButton } from "@/components/AppleAuthButton";
 import { useToast } from "@/hooks/use-toast";
 import { Logo } from "@/components/Logo";
 import { useAuth } from "@/contexts/AuthContext";
@@ -171,6 +172,7 @@ const Login = () => {
               )}
             </Button>
           </form>
+          <AppleAuthButton disabled={isLoading} />
           <Link
             to="/"
             className="flex items-center justify-center gap-2 mt-6 text-muted-foreground hover:text-foreground transition-colors"

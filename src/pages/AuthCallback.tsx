@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { hasAppleProvider,APPLE_SETUP } from "@/lib/apple-auth";
 
 const AuthCallback = () => {
   const navigate = useNavigate();
@@ -37,6 +38,11 @@ const AuthCallback = () => {
         }
 
         if (session) {
+          if(session.user.app_metadata?.provider === "apple" && hasAppleProvider(session.user)){
+            // Apple may have a pending null-handle profile. Never use the generic email-derived fallback.
+            window.location.replace(APPLE_SETUP);
+            return;
+          }
           // Check if the user already has a profile
           const { data: profile } = await supabase
             .from("profiles")
@@ -45,6 +51,7 @@ const AuthCallback = () => {
             .maybeSingle();
 
           if (!profile) {
+            if(hasAppleProvider(session.user)){window.location.replace(APPLE_SETUP);return;}
             // Create a profile for OAuth users who don't have one yet
             const metadata = session.user.user_metadata;
             const emailPrefix = session.user.email?.split("@")[0] || "";
