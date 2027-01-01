@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 
@@ -9,11 +9,13 @@ export const useAppearanceSettings = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const fetchSettings = async () => {
+  const fetchSettings = useCallback(async () => {
+      setLoading(true);
+      setError(null);
       try {
         const { data: { session } } = await supabase.auth.getSession();
         if (!session) {
+          setSettings(null);
           setLoading(false);
           return;
         }
@@ -36,10 +38,9 @@ export const useAppearanceSettings = () => {
       } finally {
         setLoading(false);
       }
-    };
-
-    fetchSettings();
   }, []);
+
+  useEffect(() => { void fetchSettings(); }, [fetchSettings]);
 
   const updateSettings = async (updates: Partial<AppearanceSettings>) => {
     try {
@@ -132,5 +133,5 @@ export const useAppearanceSettings = () => {
     }
   };
 
-  return { settings, loading, error, updateSettings };
+  return { settings, loading, error, updateSettings, refetch: fetchSettings };
 };
