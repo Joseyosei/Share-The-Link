@@ -138,8 +138,8 @@ const DashboardBookings = () => {
           const newBooking = payload.new as Booking;
           setBookings((prev) => [newBooking, ...prev]);
           toast({
-            title: "New Booking!",
-            description: `${newBooking.client_name} just booked a session for ${new Date(newBooking.booking_date).toLocaleDateString()}.`,
+            title: newBooking.status === "pending" ? "New booking request" : "Booking record added",
+            description: `${newBooking.client_name} · ${newBooking.booking_date} · ${newBooking.status}.`,
           });
         }
       )
@@ -191,7 +191,7 @@ const DashboardBookings = () => {
       setServices((prev) => [...prev, data as BookingService]);
       setNewService({ title: "", description: "", duration: 30, price: 0, type: "video", currency: "USD" });
       setShowNewService(false);
-      toast({ title: "Service created", description: `"${newService.title}" is now available for booking.` });
+      toast({ title: "Service saved", description: newService.price > 0 ? "Paid checkout is not available." : "Free requests require verified availability." });
     } catch (err: any) {
       console.error("[v0] Create service error:", err);
       toast({ 
@@ -224,9 +224,15 @@ const DashboardBookings = () => {
   };
 
   const handleUpdateBookingStatus = async (id: string, status: string) => {
-    const { error } = await supabase.from("bookings").update({ status }).eq("id", id);
-    if (error) {
-      toast({ title: "Error", description: error.message || "Failed to update booking", variant: "destructive" });
+    if (!userId) return;
+    const booking = bookings.find(b => b.id === id);
+    if (status === "confirmed" && (!booking || (booking.amount > 0 && booking.payment_status !== "paid"))) {
+      toast({ title: "Payment is not verified", description: "Do not confirm an unpaid paid booking.", variant: "destructive" });
+      return;
+    }
+    const { error, data } = await supabase.from("bookings").update({ status }).eq("id", id).eq("creator_id", userId).select("id").maybeSingle();
+    if (error || !data) {
+      toast({ title: "Error", description: error?.message || "Failed to update booking", variant: "destructive" });
       return;
     }
     setBookings((prev) => prev.map((b) => b.id === id ? { ...b, status } : b));
@@ -260,7 +266,19 @@ const DashboardBookings = () => {
   };
 
   const handleUpdateTime = async (id: string, field: "start_time" | "end_time", value: string) => {
-    await supabase.from("creator_availability").update({ [field]: value }).eq("id", id);
+    if (!userId) return;
+    const current = availability.find(a => a.id === id);
+    if (!current || !/^\d{2}:\d{2}(?::\d{2})?$/.test(value)) return;
+    const next = { ...current, [field]: value };
+    if (next.start_time.slice(0,5) >= next.end_time.slice(0,5)) {
+      toast({ title: "Invalid schedule", description: "End time must be after start time.", variant: "destructive" });
+      return;
+    }
+    const {error, data} = await supabase.from("creator_availability").update({ [field]: value }).eq("id", id).eq("creator_id", userId).select("id").maybeSingle();
+    if (error || !data) {
+      toast({ title: "Unable to save availability", variant: "destructive" });
+      return;
+    }
     setAvailability((prev) => prev.map((a) => a.id === id ? { ...a, [field]: value } : a));
   };
 
@@ -282,10 +300,11 @@ const DashboardBookings = () => {
           <div className="flex items-center justify-between mb-8">
             <div>
               <h1 className="text-2xl sm:text-3xl font-bold text-foreground">Bookings</h1>
-              <p className="text-muted-foreground mt-1">Manage your booking services and schedule</p>
+              <p className="text-muted-foreground mt-1">Manage your booking services, requests and schedule</p>
             </div>
           </div>
 
+          <p role="status" className="rounded-xl border p-3 mb-4 text-sm">Native paid checkout and automated confirmation emails are unavailable. Free requests are pending until manually confirmed; contact the visitor directly to confirm the appointment and timezone. Existing external booking links are unaffected.</p>
           {/* Tabs */}
           <div className="flex gap-1 bg-muted rounded-xl p-1 mb-6">
             {[
@@ -320,7 +339,7 @@ const DashboardBookings = () => {
                       <Calendar className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
                       <h3 className="text-lg font-semibold text-foreground mb-2">No bookings yet</h3>
                       <p className="text-muted-foreground text-sm max-w-sm mx-auto">
-                        Create a service and set your availability. Visitors will be able to book sessions from your profile page.
+                        Create a free service and set your availability to prepare for appointment requests. Paid checkout is unavailable.
                       </p>
                       <Button onClick={() => setTab("services")} className="mt-4 gradient-button text-primary-foreground" size="sm">
                         <Plus className="w-4 h-4 mr-1" /> Create a Service
@@ -487,7 +506,7 @@ const DashboardBookings = () => {
               {tab === "availability" && (
                 <div className="space-y-3">
                   <p className="text-sm text-muted-foreground mb-4">
-                    Set which days and times you are available for bookings. Visitors will only see available time slots.
+                    Set your available days and times. Free requests use the listed schedule; confirm the timezone with visitors.
                   </p>
                   {DAY_NAMES.map((dayName, idx) => {
                     const dayAvail = availability.find((a) => a.day_of_week === idx);

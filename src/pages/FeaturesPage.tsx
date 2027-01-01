@@ -19,7 +19,7 @@ const FeaturesPage = () => (
       <section className="mx-auto max-w-6xl px-5 pb-16 sm:px-8" aria-labelledby="preview-heading">
         <div className="rounded-2xl border bg-muted p-6">
           <h2 id="preview-heading" className="text-xl font-semibold">In preview</h2>
-          <p className="mt-2 text-muted-foreground">Digital product checkout, automatically importing social posts, and AI generation are not part of the public launch offer. Live workshop hosting and replays are being tested separately.</p>
+          <p className="mt-2 text-muted-foreground">Digital product checkout, native tip payments, paid bookings, automatic social replies and team permissions are not part of the public launch offer. Use an existing booking or shop link. Free booking requests, automatic social imports, live workshop hosting, replays and AI generation require separate verification.</p>
         </div>
       </section>
     </main>

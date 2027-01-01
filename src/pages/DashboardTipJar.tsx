@@ -26,6 +26,8 @@ const DashboardTipJar = () => {
   const [tips, setTips] = useState<TipRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [configError, setConfigError] = useState(false);
 
   useEffect(() => {
     fetchSettings();
@@ -36,12 +38,13 @@ const DashboardTipJar = () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
 
-      const { data: settings } = await supabase
+      const { data: settings, error: settingsError } = await supabase
         .from("tip_settings")
         .select("*")
         .eq("user_id", user.id)
-        .single();
+        .maybeSingle();
 
+      if (settingsError) setConfigError(true);
       if (settings) {
         setIsEnabled(settings.is_enabled || false);
         setCustomMessage(settings.custom_message || "Support my work!");
@@ -49,31 +52,35 @@ const DashboardTipJar = () => {
         setCurrency(settings.currency || "GBP");
       }
 
-      const { data: tipsData } = await supabase
+      const { data: tipsData, error: tipsError } = await supabase
         .from("tips")
         .select("*")
         .eq("creator_id", user.id)
         .order("created_at", { ascending: false })
         .limit(50);
 
+      if (tipsError) throw tipsError;
       setTips((tipsData || []) as TipRecord[]);
     } catch (err) {
-      console.error("Error:", err);
+      setLoadError(true);
+      setConfigError(true);
+      console.error("Tip records unavailable", err);
     } finally {
       setLoading(false);
     }
   };
 
   const handleSave = async () => {
+    if (configError || loading || saving) return;
     setSaving(true);
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
 
-      const amounts = suggestedAmounts
-        .split(",")
-        .map((a) => parseInt(a.trim()))
-        .filter((a) => !isNaN(a) && a > 0);
+      const inputs = suggestedAmounts.split(",").map(a => a.trim());
+      if (inputs.length < 1 || inputs.length > 4 || inputs.some(a => !/^\d{1,4}$/.test(a) || Number(a) < 1)) throw Error("Enter 1–4 positive whole-number amounts.");
+      const amounts = inputs.map(Number);
+      if (!["GBP","USD","EUR"].includes(currency)) throw Error("Unsupported currency.");
 
       const payload = {
         user_id: user.id,
@@ -85,30 +92,26 @@ const DashboardTipJar = () => {
       };
 
       // Try update first (existing row)
-      const { data: existing } = await supabase
+      const { data: existing, error: lookupError } = await supabase
         .from("tip_settings")
         .select("id")
         .eq("user_id", user.id)
-        .single();
+        .maybeSingle();
+      if (lookupError) throw lookupError;
 
-      let error;
+      let result;
       if (existing) {
-        ({ error } = await supabase
-          .from("tip_settings")
-          .update(payload)
-          .eq("user_id", user.id));
+        result = await supabase.from("tip_settings").update(payload).eq("user_id", user.id).select("id").maybeSingle();
       } else {
-        ({ error } = await supabase
-          .from("tip_settings")
-          .insert(payload));
+        result = await supabase.from("tip_settings").insert(payload).select("id").single();
       }
 
-      if (error) throw error;
-      toast({ title: "Saved!", description: "Tip jar settings updated." });
+      if (result.error || !result.data?.id) throw result.error || Error("No saved configuration was returned.");
+      toast({ title: "Configuration saved", description: "Tip collection remains unavailable." });
     } catch (err: any) {
       console.error("Tip jar save error:", err);
       const msg = err?.message?.includes("does not exist")
-        ? "Tip settings table not set up. Run the SQL migration in Supabase."
+        ? "Tip settings are not configured. Contact support."
         : err?.message || "Failed to save settings";
       toast({ title: "Error", description: msg, variant: "destructive" });
     } finally {
@@ -116,8 +119,9 @@ const DashboardTipJar = () => {
     }
   };
 
-  const currencySymbol = currency === "GBP" ? "\u00a3" : currency === "EUR" ? "\u20ac" : "$";
-  const totalEarned = tips.reduce((sum, t) => sum + t.amount_cents, 0) / 100;
+  const totals = new Map<string, number>();
+  for (const tip of tips) totals.set(tip.currency, (totals.get(tip.currency) || 0) + tip.amount_cents);
+  const formatRecordedTip = (amount: number, code: string) => `${code} ${(amount / 100).toFixed(2)}`;
 
   return (
     <div className="min-h-screen bg-muted liquid-glass-muted overflow-x-hidden">
@@ -133,14 +137,15 @@ const DashboardTipJar = () => {
                 Tip Jar
               </h1>
               <p className="text-muted-foreground text-sm mt-1">
-                Let your audience support your work directly from your profile.
+                Prepare your tip jar settings while payment collection is unavailable.
               </p>
             </div>
-            <Button onClick={handleSave} disabled={saving}>
-              {saving ? "Saving..." : "Save Settings"}
+            <Button onClick={handleSave} disabled={saving || configError || loading}>
+              {saving ? "Saving..." : "Save configuration"}
             </Button>
           </div>
 
+          {configError && <p role="alert" className="text-sm text-destructive mb-4">Tip configuration could not be loaded. Saving is disabled until it can be loaded.</p>}
           <div className="grid lg:grid-cols-2 gap-8">
             {/* Settings */}
             <div className="space-y-6">
@@ -154,8 +159,8 @@ const DashboardTipJar = () => {
                 <CardContent className="space-y-4">
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="text-sm font-medium">Enable Tip Jar</p>
-                      <p className="text-xs text-muted-foreground">Show tip jar on your public profile</p>
+                      <p className="text-sm font-medium">Show Tip Jar notice</p>
+                      <p className="text-xs text-muted-foreground">Show your message and payment unavailable notice on your public profile</p>
                     </div>
                     <Switch checked={isEnabled} onCheckedChange={setIsEnabled} />
                   </div>
@@ -204,15 +209,15 @@ const DashboardTipJar = () => {
                 <Card>
                   <CardContent className="pt-6">
                     <DollarSign className="w-5 h-5 text-green-500 mb-2" />
-                    <p className="text-2xl font-bold">{currencySymbol}{totalEarned.toFixed(2)}</p>
-                    <p className="text-xs text-muted-foreground">Total earned</p>
+                    <p className="text-2xl font-bold">{loading || loadError ? "Unavailable" : totals.size ? [...totals].map(([code, amount]) => formatRecordedTip(amount, code)).join(" · ") : "No records"}</p>
+                    <p className="text-xs text-muted-foreground">Recent recorded amounts (not confirmed payouts)</p>
                   </CardContent>
                 </Card>
                 <Card>
                   <CardContent className="pt-6">
                     <TrendingUp className="w-5 h-5 text-primary mb-2" />
-                    <p className="text-2xl font-bold">{tips.length}</p>
-                    <p className="text-xs text-muted-foreground">Total tips</p>
+                    <p className="text-2xl font-bold">{loading || loadError ? "—" : tips.length}</p>
+                    <p className="text-xs text-muted-foreground">Records loaded (up to 50)</p>
                   </CardContent>
                 </Card>
               </div>
@@ -222,9 +227,9 @@ const DashboardTipJar = () => {
                   <CardTitle className="text-base">Recent Tips</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  {tips.length === 0 ? (
+                  {loadError ? <p role="alert" className="text-sm text-destructive">Unable to load tip records.</p> : tips.length === 0 ? (
                     <p className="text-sm text-muted-foreground text-center py-8">
-                      No tips received yet. Enable the tip jar and share your profile!
+                      No recent records loaded. Tip payments are currently unavailable.
                     </p>
                   ) : (
                     <div className="space-y-2">
@@ -238,7 +243,7 @@ const DashboardTipJar = () => {
                           </div>
                           <div className="text-right">
                             <p className="text-sm font-bold text-green-600">
-                              {currencySymbol}{(tip.amount_cents / 100).toFixed(2)}
+                              {formatRecordedTip(tip.amount_cents, tip.currency)}
                             </p>
                             <p className="text-[10px] text-muted-foreground">
                               {new Date(tip.created_at).toLocaleDateString()}
