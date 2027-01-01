@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Mail, Users, Search, Link2, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -8,14 +8,20 @@ import { MobileSidebar } from "@/components/dashboard/MobileSidebar";
 import { supabase } from "@/integrations/supabase/client";
 import { authFetch } from "@/lib/auth-fetch";
 import { useToast } from "@/hooks/use-toast";
-import { useUserProfile } from "@/hooks/useUserProfile";
+import { useAuth } from "@/contexts/AuthContext";
 import { CAMPAIGN_CHANNELS, CAMPAIGN_CATEGORIES, campaignAttribution, campaignLink, subscriberConsentState, type CampaignChannel, type CampaignCategory, type SubscriberConsentRecord } from "@/lib/subscriber-consent";
 
 const PAGE_SIZE=100;
 const FIELDS="id,email,name,source,subscribed_at,is_active,unsubscribed_at,consent_requested_at,consent_version,consent_creator_username,campaign_channel,campaign_category";
 const DashboardSubscribers = () => {
+  const { user, isLoaded } = useAuth();
+  if (!isLoaded || !user) return <p role="status">Loading your workspace…</p>;
+  // An auth identity change unmounts all previous account state before the new workspace renders.
+  return <SubscriberWorkspace key={user.id} ownerId={user.id}/>;
+};
+const SubscriberWorkspace = ({ownerId}:{ownerId:string}) => {
   const { toast } = useToast();
-  const { profile } = useUserProfile();
+  const [profileUsername,setProfileUsername]=useState<string|null>(null);
   const [subscribers, setSubscribers] = useState<SubscriberConsentRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -26,7 +32,9 @@ const DashboardSubscribers = () => {
   const [refresh, setRefresh] = useState(0);
   const [channel, setChannel] = useState<CampaignChannel>("instagram");
   const [category, setCategory] = useState<CampaignCategory>("launch");
-  const link = profile?.username ? campaignLink(profile.username, channel, category) : null;
+  const mounted = useRef(false);
+  useEffect(()=>{mounted.current=true;return ()=>{mounted.current=false;};},[]);
+  const link = profileUsername ? campaignLink(profileUsername, channel, category) : null;
 
   useEffect(() => {
     let cancelled=false;
@@ -34,9 +42,11 @@ const DashboardSubscribers = () => {
     void (async()=>{
       try {
         const { data: { user }, error: authError } = await supabase.auth.getUser();
-        if (!user || authError) throw new Error("Authentication required");
+        if (!user || authError || user.id!==ownerId) throw new Error("Account changed");
+        const {data:profile,error:profileError}=await supabase.from("profiles").select("username").eq("user_id",ownerId).maybeSingle();
+        if (!cancelled) setProfileUsername(profileError ? null : profile?.username??null);
         const { data, error: queryError, count } = await (supabase.from("subscribers") as any)
-          .select(FIELDS,{count:"exact"}).eq("creator_id",user.id)
+          .select(FIELDS,{count:"exact"}).eq("creator_id",ownerId)
           .order("subscribed_at",{ascending:false}).order("id",{ascending:true})
           .range(page*PAGE_SIZE,(page+1)*PAGE_SIZE-1);
         if (queryError) throw queryError;
@@ -46,20 +56,23 @@ const DashboardSubscribers = () => {
       } finally { if (!cancelled) setLoading(false); }
     })();
     return ()=>{cancelled=true;};
-  },[page,refresh,profile?.user_id]);
+  },[page,refresh,ownerId]);
 
   const withdraw = useCallback(async (id: string) => {
     if (!window.confirm("Mark this request as withdrawn? It will remain in the list as a suppression record and cannot be reactivated by a public submission.")) return;
     setBusy(id);
     try {
-      const response=await authFetch("/api/track-event?scope=subscribers",{method:"POST",body:JSON.stringify({action:"withdraw",id})});
+      const {data:{user},error:authError}=await supabase.auth.getUser();
+      if (!mounted.current || authError || user?.id!==ownerId) throw new Error("Account changed");
+      const response=await authFetch("/api/track-event?scope=subscribers",{method:"POST",body:JSON.stringify({action:"withdraw",id,expectedOwner:ownerId})});
       const result=await response.json();
       if (!response.ok || result.success!==true) throw new Error("Withdraw failed");
+      if (!mounted.current) return;
       toast({title:"Request withdrawn",description:"Suppression record retained."});
       setRefresh(x=>x+1);
-    } catch { toast({title:"Unable to withdraw",description:"No withdrawal was confirmed. Try again.",variant:"destructive"}); }
-    finally {setBusy(null);}
-  },[toast]);
+    } catch { if(mounted.current) toast({title:"Unable to withdraw",description:"No withdrawal was confirmed. Try again.",variant:"destructive"}); }
+    finally {if(mounted.current) setBusy(null);}
+  },[toast,ownerId]);
   const filtered=subscribers.filter(s=>(s.email+" "+(s.name||"")).toLowerCase().includes(search.toLowerCase()));
   const requests=subscribers.filter(s=>subscriberConsentState(s)==="Request recorded (unverified)");
   const withdrawn=subscribers.filter(s=>subscriberConsentState(s)==="Withdrawn");

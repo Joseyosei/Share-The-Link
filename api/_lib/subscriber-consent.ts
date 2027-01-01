@@ -23,7 +23,7 @@ export default async function subscriberConsentHandler(req: VercelRequest, res: 
       const input = parseSubscriberRequest(req.body);
       if (!input) return res.status(400).json({ error: "Enter a valid email and explicitly agree to the request." });
       const { data, error } = await db.rpc("creator_email_request_v1", {
-        p_username: input.username, p_email: input.email, p_name: input.name,
+        p_username: input.username, p_expected_creator: input.expectedCreatorId, p_email: input.email, p_name: input.name,
         p_channel: input.campaign?.channel ?? null, p_category: input.campaign?.category ?? null,
       });
       if (error) return res.status(503).json({ error: "Subscriber requests are unavailable." });
@@ -33,6 +33,7 @@ export default async function subscriberConsentHandler(req: VercelRequest, res: 
     }
     const auth = await verifyAuth(req);
     if (!auth) return unauthorized(res);
+    if (req.body.expectedOwner !== auth.userId) return res.status(409).json({ error: "Account changed. Refresh and try again." });
     if (!validSubscriberId(req.body.id)) return res.status(400).json({ error: "Invalid subscriber." });
     const { data, error } = await db.rpc("withdraw_creator_email_request_v1", { p_creator: auth.userId, p_subscriber: req.body.id });
     if (error) return res.status(503).json({ error: "Unable to withdraw this request." });

@@ -13,12 +13,12 @@ export function campaignAttribution(channel: unknown, category: unknown, permitt
 }
 export function parseSubscriberRequest(body: unknown) {
   if (!body || typeof body !== "object" || Array.isArray(body)) return null;
-  const { username, email, name, consent, version, attributionConsent, channel, category } = body as Record<string, unknown>;
-  if (consent !== true || version !== CONSENT_VERSION || !validUsername(username) || typeof email !== "string" || email.length > 254 ||
+  const { username, expectedCreatorId, email, name, consent, version, attributionConsent, channel, category } = body as Record<string, unknown>;
+  if (consent !== true || version !== CONSENT_VERSION || !validUsername(username) || !validSubscriberId(expectedCreatorId) || typeof email !== "string" || email.length > 254 ||
       (typeof name !== "undefined" && (typeof name !== "string" || name.length > 80))) return null;
   const address = email.trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address) || /[\u0000-\u0020\u007f]/.test(address)) return null;
-  return { username, email: address, name: typeof name === "string" ? name.trim() || null : null,
+  return { username, expectedCreatorId, email: address, name: typeof name === "string" ? name.trim() || null : null,
     campaign: campaignAttribution(channel, category, attributionConsent === true) };
 }
 export interface SubscriberConsentRecord {

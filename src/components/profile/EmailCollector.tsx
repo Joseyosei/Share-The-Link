@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { Mail, CheckCircle, Loader2 } from "lucide-react";
-import { CONSENT_VERSION, campaignAttribution } from "@/lib/subscriber-consent";
+import { CONSENT_VERSION, campaignAttribution, validSubscriberId } from "@/lib/subscriber-consent";
 interface EmailCollectorProps {
   username: string;
   creatorId?: string;
@@ -8,7 +9,13 @@ interface EmailCollectorProps {
   buttonColor?: string;
   isDark?: boolean;
 }
-export const EmailCollector = ({ username, textColor = "text-white", buttonColor, isDark = true }: EmailCollectorProps) => {
+export const EmailCollector = (props: EmailCollectorProps) => {
+  const { search } = useLocation();
+  const params = new URLSearchParams(search);
+  const campaign = campaignAttribution(params.get("utm_source"), params.get("stl_campaign"), true);
+  return <CreatorEmailRequest key={props.username+":"+(props.creatorId||"")+":"+(campaign?.channel||"")+":"+(campaign?.category||"")} {...props} campaign={campaign}/>;
+};
+const CreatorEmailRequest = ({ username, creatorId, textColor = "text-white", buttonColor, isDark = true, campaign }: EmailCollectorProps & {campaign: ReturnType<typeof campaignAttribution>}) => {
   const id = useId();
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
@@ -16,18 +23,15 @@ export const EmailCollector = ({ username, textColor = "text-white", buttonColor
   const [attributionConsent, setAttributionConsent] = useState(false);
   const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [errorMsg, setErrorMsg] = useState("");
-  // Only fixed, coarse campaign labels; no cookie/referrer or raw query storage.
-  const params = new URLSearchParams(typeof window === "undefined" ? "" : window.location.search);
-  const campaign = campaignAttribution(params.get("utm_source"), params.get("stl_campaign"), true);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email.trim() || !consent || status === "loading") return;
+    if (!email.trim() || !consent || status === "loading" || !validSubscriberId(creatorId)) return;
     setStatus("loading"); setErrorMsg("");
     try {
       const response = await fetch("/api/track-event?scope=subscribers", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "request", username, email, name, consent,
+        body: JSON.stringify({ action: "request", username, expectedCreatorId: creatorId, email, name, consent,
           version: CONSENT_VERSION, attributionConsent: attributionConsent && Boolean(campaign),
           channel: attributionConsent ? campaign?.channel : undefined,
           category: attributionConsent ? campaign?.category : undefined }),
@@ -75,11 +79,12 @@ export const EmailCollector = ({ username, textColor = "text-white", buttonColor
           <span>Include the {campaign.channel} / {campaign.category} campaign label with my request (optional).</span>
         </label>}
         <p className={`text-xs ${textColor}`}>This records an unverified request only; email delivery is not enabled. <a className="underline" href="/privacy" target="_blank" rel="noopener noreferrer">Privacy notice</a></p>
-        <button type="submit" disabled={status === "loading" || !consent}
+        <button type="submit" disabled={status === "loading" || !consent || !validSubscriberId(creatorId)}
           className="w-full py-2.5 rounded-xl text-sm font-semibold transition-all hover:opacity-90 disabled:opacity-50"
           style={{ backgroundColor: buttonColor || defaultBtnBg, color: "white" }}>
           {status === "loading" ? <Loader2 className="w-4 h-4 animate-spin mx-auto" aria-label="Recording request" /> : "Request updates"}
         </button>
+        {!validSubscriberId(creatorId) && <p className={`text-xs ${textColor}`}>Creator profile unavailable. Refresh to try again.</p>}
         {status === "error" && <p role="alert" className={`text-xs ${textColor}`}>{errorMsg}</p>}
       </div>
     </form>

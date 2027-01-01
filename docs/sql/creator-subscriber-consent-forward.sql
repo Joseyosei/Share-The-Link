@@ -2,6 +2,7 @@
 -- Generate a migration with Supabase CLI after reviewing against isolated schema.
 begin;
 alter table public.subscribers
+  add column if not exists unsubscribed_at timestamptz,
   add column if not exists consent_requested_at timestamptz,
   add column if not exists consent_version text,
   add column if not exists consent_creator_username text,
@@ -43,10 +44,15 @@ create policy subscriber_no_direct_update_v1 on public.subscribers as restrictiv
   for update to anon, authenticated using (false) with check (false);
 create policy subscriber_no_direct_delete_v1 on public.subscribers as restrictive
   for delete to anon, authenticated using (false);
-revoke execute on function public.subscribe_to_creator(text,text,text) from public, anon, authenticated, service_role;
+-- The checked deployed schema does not have this RPC; the source migration does.
+do $$ begin
+  if pg_catalog.to_regprocedure('public.subscribe_to_creator(text,text,text)') is not null then
+    revoke execute on function public.subscribe_to_creator(text,text,text) from public, anon, authenticated, service_role;
+  end if;
+end $$;
 
 create or replace function public.creator_email_request_v1(
-  p_username text, p_email text, p_name text, p_channel text, p_category text
+  p_username text, p_expected_creator uuid, p_email text, p_name text, p_channel text, p_category text
 ) returns boolean language plpgsql security invoker set search_path = '' as $$
 declare
   owner_id uuid;
@@ -67,7 +73,7 @@ begin
     select user_id into strict owner_id from public.profiles where username = p_username;
   exception when no_data_found then return false;
   end;
-  if owner_id is null then return false; end if;
+  if owner_id is null or p_expected_creator is null or owner_id <> p_expected_creator then return false; end if;
   -- Serialize duplicate checks for this creator/address without storing a tracking identity.
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(owner_id::text || ':' || normalized, 0));
   -- Legacy/suppressed requests are not overwritten or reactivated, even when the input uses different casing.
@@ -83,8 +89,8 @@ begin
   );
   return true;
 end $$;
-revoke all on function public.creator_email_request_v1(text,text,text,text,text) from public, anon, authenticated;
-grant execute on function public.creator_email_request_v1(text,text,text,text,text) to service_role;
+revoke all on function public.creator_email_request_v1(text,uuid,text,text,text,text) from public, anon, authenticated;
+grant execute on function public.creator_email_request_v1(text,uuid,text,text,text,text) to service_role;
 
 create or replace function public.withdraw_creator_email_request_v1(
   p_creator uuid, p_subscriber uuid
