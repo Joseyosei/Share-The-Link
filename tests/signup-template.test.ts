@@ -121,6 +121,10 @@ describe("signup template carry-through",()=>{
     const dashboard=read("src/pages/Dashboard.tsx");
     expect(dashboard).toContain("user?.id === profile.user_id");
     expect(dashboard).toContain("!appearanceLoading && !appearanceError && !appearanceSettings");
+    const hook=read("src/hooks/useAppearanceSettings.ts");
+    expect(hook).toContain("activeAccount.current !== userId || generation !== readGeneration.current");
+    expect(hook).toContain("++readGeneration.current");
+    expect(hook).toContain("updateSettings, refetch");
     const review=read("src/components/dashboard/SignupTemplateReview.tsx");
     expect(review).toContain('onClick={()=>void act("apply")}');
     expect(review).toContain('onClick={()=>void act("skip")}');
