@@ -9,6 +9,7 @@ on:
       - 'src/pages/DashboardMedia.tsx'
       - 'docs/sql/agent-preview-staging.sql'
       - 'tests/agent-preview.test.ts'
+      - 'tests/recording-agent-gate.test.ts'
       - 'tests/sql/agent-preview-fixtures.sql'
       - '.github/workflows/agent-preview-checks.yml'
 permissions:
@@ -26,7 +27,7 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec vitest run tests/agent-preview.test.ts
+      - run: pnpm exec vitest run tests/agent-preview.test.ts tests/recording-agent-gate.test.ts
       - run: pnpm build
   database:
     runs-on: ubuntu-latest

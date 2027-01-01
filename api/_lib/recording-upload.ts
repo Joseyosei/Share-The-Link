@@ -114,24 +114,26 @@ async function finalize(b: any, res: VercelResponse, userId: string) {
 
   };
 
-  // One replay per stream: update if a retry already created it
-  const { data: existing, error: lookupError } = await supabaseAdmin.from("stream_recordings").select("id").eq("stream_id", streamId).eq("user_id", userId).maybeSingle();
-  if (lookupError) return res.status(409).json({ error: "Could not verify an existing recording for this stream. No replay row was changed." });
-  const { data: recording, error } = existing
-    ? await supabaseAdmin.from("stream_recordings").update(row).eq("id", existing.id).eq("user_id",userId).select().single()
-    : await supabaseAdmin.from("stream_recordings").insert({ ...row, visibility: "public", view_count: 0 }).select().single();
-
-  if (error || !recording) {
-    console.error("finalize insert error:", error);
-    return res.status(500).json({ error: "Failed to save the replay" });
+  // A retry is not permission to replace a saved video or publish a private
+  // replay. Keep existing metadata unchanged if the exact file was saved.
+  const existingResult=await supabaseAdmin.from("stream_recordings").select("*")
+    .eq("stream_id",streamId).eq("user_id",userId).maybeSingle();
+  if(existingResult.error)return res.status(409).json({error:"Could not verify an existing recording for this stream. No replay row was changed."});
+  let recording=existingResult.data;
+  if(recording && recording.video_url!==row.video_url)
+    return res.status(409).json({error:"A recording already exists for this stream. It has not been overwritten."});
+  if(!recording){
+    const result=await supabaseAdmin.from("stream_recordings").insert({...row,visibility:"public",view_count:0}).select().single();
+    if(result.error||!result.data)return res.status(500).json({error:"Failed to save the replay"});
+    recording=result.data;
   }
-
-  await supabaseAdmin
-    .from("streams")
-    .update({ recording_url: row.video_url, thumbnail_url: thumbnailUrl })
-    .eq("id", streamId);
+  let streamLinked=false;
+  if(recording.visibility==="public"){
+    const linked=await supabaseAdmin.from("streams").update({recording_url:recording.video_url,thumbnail_url:recording.thumbnail_url}).eq("id",streamId).eq("user_id",userId).select("id").maybeSingle();
+    streamLinked=!linked.error&&!!linked.data;
+  }
 
   // Saving a recording must not trigger an unverified agent or overwrite its
   // existing visibility during retries. AI execution is separately gated.
-  return res.status(200).json({ success: true, recording, aiMetadataStatus: "unavailable" });
+  return res.status(200).json({ success: true, recording, streamLinked, aiMetadataStatus: "unavailable" });
 }
