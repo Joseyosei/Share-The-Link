@@ -344,7 +344,7 @@ const TemplatesPage = () => {
           {/* CTA */}
           <div className="text-center mt-16">
             <p className="text-muted-foreground mb-4">
-              {"Can't"} find what you need? Our AI Builder creates a custom page in seconds.
+              {"Can't"} find what you need? Start with a free page and choose your own look in Appearance Studio.
             </p>
             <Button asChild size="lg" className="rounded-full bg-foreground text-background hover:bg-foreground/90 px-8 font-semibold">
               <Link to="/signup">
