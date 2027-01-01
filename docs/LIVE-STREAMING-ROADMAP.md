@@ -2,7 +2,8 @@
 
 The browser-to-browser prototype is a small-audience preview, not evidence of scalable broadcasting or verified earnings. Stream payments stay disabled until validated receipts and creator payout reconciliation exist. Subscription billing is a separate feature. The draft SQL is intentionally outside migrations; approval and isolated verification are required before applying it to a hosted database. Existing payment records are not rewritten or zeroed.
 
-## 1. Private free pilot
+## 1. No-new-spend closed technical pilot, then separately approved provider pilot
+- First verify synthetic state, local loopback fixture and two-device closed rehearsal; no public stream or new provider account. Use only already-approved resources. Do not assume existing hosted usage is free. Purchase/provision provider only after verified audience demand and explicit budget.
 - Build on the existing workshop event URL, RSVP and calendar features. Hosts use OBS RTMP to a managed ingest channel with rotated, host-only credentials. The viewer opens a low-latency playback URL on the existing profile.
 - Provider-confirmed state, idempotent signed/verified events, server authorization and stale session cleanup. Enforce owner-only broadcast start/stop. No publicly exposed ingest key.
 - Existing browser P2P creates one uplink per viewer: 2.5 Mbps x 10 = 25 Mbps, or x 50 = 125 Mbps, before overhead. Keep it experimental rather than expanding public discovery around it.
