@@ -1,0 +1,40 @@
+name: Profile card layout database contract
+on:
+  pull_request:
+    branches: [main, codex/appearance-studio-2027]
+permissions:
+  contents: read
+jobs:
+  fixture:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: fixture-only
+          POSTGRES_DB: layout_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test -d layout_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec vitest run tests/profile-card-layout.test.ts tests/profile-layouts.test.ts tests/business-profile.test.ts tests/business-profile-palette.test.ts tests/recruitment-closure.test.ts
+      - run: pnpm build
+      - run: psql -v ON_ERROR_STOP=1 -f tests/profile-card-layout-db.sql
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGUSER: test
+          PGPASSWORD: fixture-only
+          PGDATABASE: layout_test

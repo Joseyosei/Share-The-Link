@@ -1,6 +1,8 @@
 import { BusinessProfile } from "@/components/profile/BusinessProfile";
 import { PROFILE_LAYOUTS, businessLayoutVariant, isBusinessLayout, layoutUpdate } from "@/lib/profile-layouts";
 import { ProfileLayoutGallery } from "@/components/profile/ProfileLayoutGallery";
+import { ProfileCardLayoutEditor } from "@/components/profile/ProfileCardLayoutEditor";
+import { isCardLayoutMode } from "@/lib/profile-card-layout";
 import { BUSINESS_IMAGE_ONLY, isImageWallpaper, BUSINESS_COLOR_CONTROLS, businessAppearance, businessHex, businessProfileSocials, businessPublicEmail, type BusinessColorDraft } from "@/lib/business-profile-palette";
 import { Link } from "react-router-dom";
 import { useState, useEffect, useRef } from "react";
@@ -327,7 +329,7 @@ const DashboardAppearance = () => {
   const { toast } = useToast();
   const { profile } = useUserProfile();
   const { settings, updateSettings, loading: appearanceLoading, error: appearanceError } = useAppearanceSettings();
-  const { links } = useLinks();
+  const { links, loading: linksLoading } = useLinks();
   const [selectedTheme, setSelectedTheme] = useState("air");
   const [activeCategory, setActiveCategory] = useState("theme");
   const [isSaving, setIsSaving] = useState(false);
@@ -1279,6 +1281,7 @@ const DashboardAppearance = () => {
                     </div>
                   </section>
 
+                  {layoutReady && !layoutDraft && !linksLoading && isCardLayoutMode(layoutMode) && profile?.user_id && <ProfileCardLayoutEditor key={profile.user_id+":"+layoutMode} owner={profile.user_id} mode={layoutMode} links={links.filter(link=>link.user_id===profile.user_id)} />}
                   {isBusinessLayout(layoutMode) && (
                     <section aria-labelledby="business-look-heading" className="space-y-4 rounded-xl border border-border p-4">
                       <div>

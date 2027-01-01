@@ -1,5 +1,8 @@
 import { BusinessProfile } from "@/components/profile/BusinessProfile";
 import { businessLayoutVariant, isBusinessLayout, isScrollLayout, usesBentoLinks } from "@/lib/profile-layouts";
+import { isCardLayoutMode, orderCards, type CardPlacement } from "@/lib/profile-card-layout";
+import { publicCardLayout } from "@/lib/profile-card-layout-api";
+import "@/components/profile/profile-card-layout.css";
 import "@/components/profile/profile-layouts.css";
 import { isImageWallpaper, businessAppearance, businessPageIsDark, businessProfileSocials, businessPublicEmail } from "@/lib/business-profile-palette";
 import { collectSocialMedia } from "@/lib/social-media";
@@ -366,6 +369,7 @@ const ProfilePage = ({ username }: { username?: string }) => {
 
   // ── New feature state ──
   const [layoutMode, setLayoutMode] = useState<string>("list");
+  const [cardPlacements, setCardPlacements] = useState<CardPlacement[]>([]);
   const [linkAnimation, setLinkAnimation] = useState<string>("none");
   const [verifiedBadge, setVerifiedBadge] = useState(false);
   const [showMemberSince, setShowMemberSince] = useState(false);
@@ -386,6 +390,7 @@ const ProfilePage = ({ username }: { username?: string }) => {
       }
 
       let coreLoaded = false;
+      let arrangement: Promise<CardPlacement[]> = Promise.resolve([]);
       try {
         // Fetch all profile page data in one RPC call (bypasses RLS for public access)
         const { data: pageData, error: pageError } = await supabase
@@ -438,6 +443,7 @@ const ProfilePage = ({ username }: { username?: string }) => {
 
           // Extract new feature settings from RPC result
           setLayoutMode(row.layout_mode || "list");
+          if (isCardLayoutMode(row.layout_mode)) arrangement = publicCardLayout(username, row.layout_mode);
           if (row.link_animation) setLinkAnimation(row.link_animation);
           if (row.verified_badge) setVerifiedBadge(row.verified_badge);
           if (row.show_member_since) setShowMemberSince(row.show_member_since);
@@ -471,6 +477,8 @@ const ProfilePage = ({ username }: { username?: string }) => {
           setLinks((linksData || []) as LinkData[]);
         }
 
+        // Only matching, opt-in layouts fetch a layout arrangement. Missing schema falls back to default.
+        setCardPlacements(await arrangement);
         // Optional widgets and analytics never block rendering the public profile.
         coreLoaded = true;
         setLoading(false);
@@ -575,6 +583,7 @@ const ProfilePage = ({ username }: { username?: string }) => {
     });
   }, [links]);
 
+  const arrangedLinks = useMemo(() => isCardLayoutMode(layoutMode) && cardPlacements.length ? orderCards(visibleLinks, cardPlacements) : visibleLinks, [visibleLinks, layoutMode, cardPlacements]);
   const hasManualGallery = useMemo(() => collectSocialMedia(visibleLinks).length > 0, [visibleLinks]);
 
   // Featured links for carousel (marked as featured or in featured_link_ids)
@@ -665,11 +674,11 @@ const ProfilePage = ({ username }: { username?: string }) => {
   const LINKS_PER_PAGE = 4;
   const linkPages = useMemo(() => {
     const pages: LinkData[][] = [];
-    for (let i = 0; i < visibleLinks.length; i += LINKS_PER_PAGE) {
-      pages.push(visibleLinks.slice(i, i + LINKS_PER_PAGE));
+    for (let i = 0; i < arrangedLinks.length; i += LINKS_PER_PAGE) {
+      pages.push(arrangedLinks.slice(i, i + LINKS_PER_PAGE));
     }
     return pages;
-  }, [visibleLinks]);
+  }, [arrangedLinks]);
 
   const hasProducts = products.length > 0;
   const hasForms = publishedForms.length > 0;
@@ -1263,6 +1272,7 @@ const ProfilePage = ({ username }: { username?: string }) => {
               /* ── Bento Grid Layout ── */
               <BentoGrid
                 links={pageLinks}
+                placements={layoutMode === "gallery" ? cardPlacements : undefined}
                 onLinkClick={handleLinkClick}
                 btnClass={resolvedBtnClass}
                 btnInlineStyle={btnInlineStyle}
@@ -1358,7 +1368,8 @@ const ProfilePage = ({ username }: { username?: string }) => {
         </header>
         <main className={`mx-auto pb-24 ${businessLayoutVariant(layoutMode) ? "max-w-6xl" : "max-w-4xl"}`}>
           <BusinessProfile name={profile?.full_name || username || "Business profile"} username={username || ""}
-            bio={profile?.bio} avatarUrl={profile?.avatar_url} socials={businessProfileSocials(profile?.social_links, visibleLinks)} links={visibleLinks}
+            bio={profile?.bio} avatarUrl={profile?.avatar_url} socials={businessProfileSocials(profile?.social_links, visibleLinks)} links={arrangedLinks}
+             placements={isCardLayoutMode(layoutMode) ? cardPlacements : undefined}
             featuredIds={featuredLinkIds} dark={viewerTheme === "dark"} light={viewerTheme === "light"} variant={businessLayoutVariant(layoutMode)}
             {...appearance} publicEmail={businessPublicEmail(profile?.social_links?.business_contact_email)}
             onVisit={id => { void trackLinkClick(id); }} />

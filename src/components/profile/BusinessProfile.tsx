@@ -2,6 +2,8 @@ import { ArrowUpRight, Copy, Github, Globe, Image as ImageIcon, Instagram, Linke
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { businessDestination, businessSocials, organizeBusinessLinks, type BusinessProfileLink } from "@/lib/business-profile";
 import "./business-profile.css";
+import "./profile-card-layout.css";
+import { orderCards, type CardPlacement } from "@/lib/profile-card-layout";
 
 interface BusinessProfileProps {
   name: string;
@@ -10,6 +12,7 @@ interface BusinessProfileProps {
   avatarUrl?: string;
   socials?: Parameters<typeof businessSocials>[0];
   links: readonly BusinessProfileLink[];
+  placements?: readonly CardPlacement[];
   featuredIds?: readonly string[];
   dark?: boolean;
   light?: boolean;
@@ -40,10 +43,12 @@ type Drag = { id: number; x: number; y: number; startScale: number; type: "move"
 const defaultWall = "/images/business-bridge-dusk.webp";
 
 export function BusinessProfile({
-  name, username, bio, avatarUrl, socials, links, featuredIds, dark, light, preview, previewWide, variant,
+  name, username, bio, avatarUrl, socials, links, placements, featuredIds, dark, light, preview, previewWide, variant,
   pageColor, badgeColor, accentColor, backgroundImage, imageOnly, publicEmail, onVisit,
 }: BusinessProfileProps) {
-  const { featured, groups } = organizeBusinessLinks(links, featuredIds);
+  const arranged = !!variant && !!placements?.length;
+  const cardSizes = new Map(arranged ? placements!.map(card=>[card.id,card.size]) : []);
+  const { featured, groups } = organizeBusinessLinks(arranged ? orderCards(links,placements!) : links, featuredIds);
   const socialLinks = businessSocials(socials);
   const featuredTitle = featured.every(link => link.link_group?.trim().toLowerCase() === "featured in") ? "Featured in" : "Featured links";
   const initials = name.trim().split(/\s+/).slice(0, 2).map(word => Array.from(word)[0] || "").join("").toLocaleUpperCase();
@@ -185,7 +190,7 @@ export function BusinessProfile({
                   <span className="stl-business-story-title">{link.title}<ArrowUpRight size={17} aria-hidden="true" /></span>
                 </span>
               </>;
-              return <li key={link.id}>{preview ? <div className="stl-business-story">{content}</div> : (
+              return <li key={link.id} data-card-size={cardSizes.get(link.id)}>{preview ? <div className="stl-business-story">{content}</div> : (
                 <a className="stl-business-story" href={link.destination.href} target="_blank" rel="noopener noreferrer" onClick={() => onVisit?.(link.id)}>{content}</a>
               )}</li>;
             })}
@@ -195,10 +200,10 @@ export function BusinessProfile({
       {[...groups].map(([label, entries]) => (
         <section className="stl-business-section" key={label}>
           <h2>{label}</h2>
-          <ul className="stl-business-links">
+          <ul className="stl-business-links" data-card-arranged={arranged || undefined}>
             {entries.map(link => {
               const content = <><span>{link.title}</span><ArrowUpRight size={17} aria-hidden="true" /></>;
-              return <li key={link.id}>{preview ? <div>{content}</div> : <a href={link.destination.href} target="_blank" rel="noopener noreferrer" onClick={() => onVisit?.(link.id)}>{content}</a>}</li>;
+              return <li key={link.id} data-card-size={cardSizes.get(link.id)}>{preview ? <div>{content}</div> : <a href={link.destination.href} target="_blank" rel="noopener noreferrer" onClick={() => onVisit?.(link.id)}>{content}</a>}</li>;
             })}
           </ul>
         </section>
