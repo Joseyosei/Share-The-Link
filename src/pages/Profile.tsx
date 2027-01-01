@@ -11,7 +11,7 @@ import { InstagramIcon } from "@/components/icons/InstagramIcon";
 import { YouTubeIcon } from "@/components/icons/YouTubeIcon";
 import { QRCodeSVG } from "qrcode.react";
 import { Logo } from "@/components/Logo";
-import { useState, useEffect, useCallback, useMemo, type CSSProperties } from "react";
+import { useState, useEffect, useCallback, useMemo, type CSSProperties, type ReactNode } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { EmailCollector } from "@/components/profile/EmailCollector";
@@ -27,6 +27,17 @@ import { VerifiedBadge } from "@/components/profile/VerifiedBadge";
 import { FeaturedCarousel } from "@/components/profile/FeaturedCarousel";
 import { BentoGrid } from "@/components/profile/BentoGrid";
 import { SectionDivider } from "@/components/profile/SectionDivider";
+
+// In single-scroll layouts, defer secondary widgets until the visitor opens
+// them. This avoids eager booking/review requests and preserves explicit actions.
+function ProfileScrollDetails({ index, label, surface, children }: { index: number; label: string; surface: string; children: ReactNode }) {
+  const [opened, setOpened] = useState(false);
+  return <details id={`profile-section-${index}`} tabIndex={-1} onToggle={event => setOpened(event.currentTarget.open)}
+    className={`stl-scroll-section rounded-2xl border ${surface} backdrop-blur-xl`}>
+    <summary className="cursor-pointer px-6 py-4 font-semibold">{label}</summary>
+    {opened && children}
+  </details>;
+}
 
 // ── Embedded media helpers ───────────────────────────────────────────
 const getYouTubeId = (url: string) => {
@@ -858,6 +869,7 @@ const ProfilePage = ({ username }: { username?: string }) => {
 
   const scrollToSection = (index: number) => {
     const section = document.getElementById(`profile-section-${index}`);
+    if (section instanceof HTMLDetailsElement) section.open = true;
     section?.focus({ preventScroll: true });
     section?.scrollIntoView({ block: "start" });
   };
@@ -1406,11 +1418,21 @@ const ProfilePage = ({ username }: { username?: string }) => {
 
       {/* Scroll layouts expose the same sections without requiring page turns. */}
       {isScrollLayout(layoutMode) ? <main className="stl-scroll-profile" data-layout={layoutMode}>
-        {Array.from({ length: totalPages }, (_, index) => <section key={index} id={`profile-section-${index}`} tabIndex={-1}
-          aria-label={index === 0 ? "Profile introduction" : `Profile section ${index + 1}`}
-          data-cover={index === 0 || undefined} className={`stl-scroll-section rounded-2xl border ${pageSurface} backdrop-blur-xl`}>
-          {renderPage(index)}
-        </section>)}
+        {Array.from({ length: totalPages }, (_, index) => {
+          const finalLinkIndex = Math.max(linkPages.length, 1);
+          if (index > finalLinkIndex) {
+            const label = index === totalPages - 1 ? "More about this profile" :
+              index === totalPages - 2 ? "Stay connected" :
+              hasProducts && index === finalLinkIndex + 1 ? "Shop products" :
+              hasForms && index === totalPages - 3 ? "Forms" : "Booking";
+            return <ProfileScrollDetails key={index} index={index} label={label} surface={`${pageSurface} ${currentTheme.textColor}`}>{renderPage(index)}</ProfileScrollDetails>;
+          }
+          return <section key={index} id={`profile-section-${index}`} tabIndex={-1}
+            aria-label={index === 0 ? "Profile introduction" : `Profile section ${index + 1}`}
+            data-cover={index === 0 || undefined} className={`stl-scroll-section rounded-2xl border ${pageSurface} backdrop-blur-xl`}>
+            {renderPage(index)}
+          </section>;
+        })}
       </main> : <div
         className="relative w-full max-w-md"
         onTouchStart={handleTouchStart}

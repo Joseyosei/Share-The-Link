@@ -36,8 +36,11 @@ describe("opt-in profile layouts", () => {
  it("requires explicit publish and validates the saved response", () => {
    expect(dashboard).toContain("onSelect={id => setLayoutDraft");
    expect(dashboard).toContain("layoutDraft && void handleLayoutMode(layoutDraft)");
-   expect(dashboard).toContain("updateSettings(layoutUpdate(mode))");
+   expect(dashboard).toContain("updateSettings(layoutUpdate(mode), owner)");
    expect(dashboard).toContain("saved.layout_mode !== mode");
+   expect(dashboard).toContain("layoutOwner.current !== owner");
+   expect(dashboard).toContain("settings.user_id === profile.user_id");
+   expect(dashboard).toContain("setLastLayout(null)");
    expect(dashboard).toContain("Discard preview");
    expect(dashboard).toContain("Undo last layout change");
  });
@@ -49,5 +52,7 @@ describe("opt-in profile layouts", () => {
    expect(profile).toContain("variant={businessLayoutVariant(layoutMode)}");
    expect(profile).toContain("scrollToSection(shopIdx)");
    expect(profile).toContain("scrollToSection(bookingPageIndex)");
+   expect(profile).toContain("{opened && children}");
+   expect(profile).toContain("section instanceof HTMLDetailsElement");
  });
 });

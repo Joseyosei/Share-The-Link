@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 
@@ -8,45 +8,77 @@ export const useAppearanceSettings = () => {
   const [settings, setSettings] = useState<AppearanceSettings | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const activeAccount = useRef<string | null | undefined>();
 
+  // Re-fetch for a changed authenticated identity and ignore stale responses.
   useEffect(() => {
-    const fetchSettings = async () => {
-      try {
-        const { data: { session } } = await supabase.auth.getSession();
-        if (!session) {
-          setLoading(false);
-          return;
+    let mounted = true;
+    let activeUserId: string | null | undefined;
+    let request = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const changeUser = (userId: string | null) => {
+      if (!mounted || userId === activeUserId) return;
+      activeUserId = userId;
+      activeAccount.current = userId;
+      const generation = ++request;
+      if (timer) clearTimeout(timer);
+      setSettings(null);
+      setError(null);
+      setLoading(!!userId);
+      if (!userId) return;
+      // Do not await another Supabase request inside onAuthStateChange.
+      timer = setTimeout(async () => {
+        try {
+          const { data, error } = await supabase.from("appearance_settings")
+            .select("*").eq("user_id", userId).maybeSingle();
+          if (!mounted || generation !== request) return;
+          if (error) {
+            console.error("Error fetching appearance settings:", error);
+            setError(error.message);
+          } else {
+            setSettings(data);
+          }
+        } catch (err) {
+          if (mounted && generation === request) {
+            console.error("Unexpected error:", err);
+            setError("Failed to fetch appearance settings");
+          }
+        } finally {
+          if (mounted && generation === request) setLoading(false);
         }
-
-        const { data, error } = await supabase
-          .from("appearance_settings")
-          .select("*")
-          .eq("user_id", session.user.id)
-          .maybeSingle();
-
-        if (error) {
-          console.error("Error fetching appearance settings:", error);
-          setError(error.message);
-        } else {
-          setSettings(data);
-        }
-      } catch (err) {
-        console.error("Unexpected error:", err);
+      }, 0);
+    };
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      changeUser(session?.user?.id ?? null);
+    });
+    void supabase.auth.getSession().then(({ data: { session } }) => {
+      if (activeUserId === undefined) changeUser(session?.user?.id ?? null);
+    }).catch(() => {
+      if (mounted && activeUserId === undefined) {
         setError("Failed to fetch appearance settings");
-      } finally {
         setLoading(false);
       }
+    });
+    return () => {
+      mounted = false;
+      ++request;
+      if (timer) clearTimeout(timer);
+      subscription.unsubscribe();
     };
-
-    fetchSettings();
   }, []);
 
-  const updateSettings = async (updates: Partial<AppearanceSettings>) => {
+  const updateSettings = async (updates: Partial<AppearanceSettings>, expectedUserId?: string) => {
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) {
         throw new Error("Not authenticated");
       }
+      if (expectedUserId && session.user.id !== expectedUserId) throw new Error("Account changed; review the layout again.");
+
+      const acceptSettings = (data: AppearanceSettings) => {
+        if (activeAccount.current === session.user.id) setSettings(data);
+        return data;
+      };
 
       // Known base columns that always exist in the table
       const baseColumns = new Set([
@@ -94,13 +126,11 @@ export const useAppearanceSettings = () => {
               .select()
               .single();
             if (fallbackError) throw fallbackError;
-            setSettings(fallbackData);
-            return fallbackData;
+            return await acceptSettings(fallbackData);
           }
           throw error;
         }
-        setSettings(data);
-        return data;
+        return await acceptSettings(data);
       } else {
         const { data, error } = await supabase
           .from("appearance_settings")
@@ -118,13 +148,11 @@ export const useAppearanceSettings = () => {
               .select()
               .single();
             if (fallbackError) throw fallbackError;
-            setSettings(fallbackData);
-            return fallbackData;
+            return await acceptSettings(fallbackData);
           }
           throw error;
         }
-        setSettings(data);
-        return data;
+        return await acceptSettings(data);
       }
     } catch (err) {
       console.error("Error updating settings:", err);

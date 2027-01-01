@@ -326,7 +326,7 @@ const BUTTON_STYLES = [
 const DashboardAppearance = () => {
   const { toast } = useToast();
   const { profile } = useUserProfile();
-  const { settings, updateSettings, loading: appearanceLoading } = useAppearanceSettings();
+  const { settings, updateSettings, loading: appearanceLoading, error: appearanceError } = useAppearanceSettings();
   const { links } = useLinks();
   const [selectedTheme, setSelectedTheme] = useState("air");
   const [activeCategory, setActiveCategory] = useState("theme");
@@ -353,6 +353,8 @@ const DashboardAppearance = () => {
   const [lastLayout, setLastLayout] = useState<string | null>(null);
   const [previewWide, setPreviewWide] = useState(false);
   const previewLayout = layoutDraft ?? layoutMode;
+  const layoutOwner = useRef(profile?.user_id);
+  const layoutReady = !!profile?.user_id && !appearanceLoading && !appearanceError && (!settings || settings.user_id === profile.user_id);
   const [businessColorDraft, setBusinessColorDraft] = useState<BusinessColorDraft>({});
   const [linkAnimation, setLinkAnimation] = useState("none");
   const [verifiedBadge, setVerifiedBadge] = useState(false);
@@ -363,7 +365,20 @@ const DashboardAppearance = () => {
 
   // Load settings from DB
   useEffect(() => {
-    if (settings) {
+    layoutOwner.current = profile?.user_id;
+    setLayoutDraft(null);
+    setLastLayout(null);
+    setBusinessColorDraft({});
+    // Never leave a former account’s preview settings in a new account’s editor.
+    setSelectedTheme("air"); setWallpaperType("none"); setBackgroundGradient("from-purple-500 to-pink-500");
+    setBackgroundColor("#ffffff"); setBackgroundAnimation("aurora"); setBackgroundImage("");
+    setFontFamily("Inter"); setTitleColor("#1a1a2e"); setBioColor("#6b7280"); setButtonStyle("rounded"); setButtonColor("#1a1a2e");
+    setLayoutMode("list"); setLinkAnimation("none"); setVerifiedBadge(false); setShowMemberSince(false); setShowFollowerCount(false);
+    setSectionDividersEnabled(false); setSectionDividerStyle("gradient");
+  }, [profile?.user_id]);
+
+  useEffect(() => {
+    if (settings && settings.user_id === profile?.user_id) {
       if (settings.theme) setSelectedTheme(settings.theme);
       if (settings.background_type) setWallpaperType(settings.background_type);
       if (settings.background_gradient) setBackgroundGradient(settings.background_gradient);
@@ -376,15 +391,17 @@ const DashboardAppearance = () => {
       if (settings.background_animation) setBackgroundAnimation(settings.background_animation);
       setBackgroundImage(settings.background_image || "");
       // New feature settings
-      if (settings.layout_mode) setLayoutMode(settings.layout_mode);
+      setLayoutMode(settings.layout_mode || "list");
       if (settings.link_animation) setLinkAnimation(settings.link_animation);
       if (settings.verified_badge !== null && settings.verified_badge !== undefined) setVerifiedBadge(!!settings.verified_badge);
       if (settings.show_member_since !== null && settings.show_member_since !== undefined) setShowMemberSince(!!settings.show_member_since);
       if (settings.show_follower_count !== null && settings.show_follower_count !== undefined) setShowFollowerCount(!!settings.show_follower_count);
       if (settings.section_dividers_enabled !== null && settings.section_dividers_enabled !== undefined) setSectionDividersEnabled(!!settings.section_dividers_enabled);
       if (settings.section_divider_style) setSectionDividerStyle(settings.section_divider_style);
+    } else if (!appearanceLoading) {
+      setLayoutMode("list");
     }
-  }, [settings]);
+  }, [settings, profile?.user_id, appearanceLoading]);
 
   const saveSettings = async (updates: Record<string, string>) => {
     setIsSaving(true);
@@ -583,10 +600,12 @@ const DashboardAppearance = () => {
 
   // ── New feature handlers ──
   const handleLayoutMode = async (mode: string) => {
-    if (mode === layoutMode || isSaving || isUploadingBgImage || appearanceLoading) return;
+    if (mode === layoutMode || isSaving || isUploadingBgImage || !layoutReady || !profile?.user_id) return;
+    const owner = profile.user_id;
     setIsSaving(true);
     try {
-      const saved = await updateSettings(layoutUpdate(mode));
+      const saved = await updateSettings(layoutUpdate(mode), owner);
+      if (layoutOwner.current !== owner) return;
       if (saved.layout_mode !== mode) throw new Error("Layout was not saved");
       setLastLayout(layoutMode);
       setLayoutMode(mode);
@@ -1233,12 +1252,12 @@ const DashboardAppearance = () => {
                     <p className="text-sm text-muted-foreground">Choose a layout to preview. Your public page changes only when you publish; colours, links, media and URLs stay the same.</p></div>
                     <ProfileLayoutGallery selected={previewLayout} current={layoutMode}
                       onSelect={id => setLayoutDraft(id === layoutMode ? null : id)}
-                      disabled={isSaving || isUploadingBgImage || appearanceLoading} />
+                      disabled={isSaving || isUploadingBgImage || !layoutReady} />
                     <div className="flex flex-wrap gap-2 items-center">
-                      <Button type="button" disabled={!layoutDraft || isSaving || appearanceLoading || isUploadingBgImage || Object.keys(businessColorDraft).length > 0}
+                      <Button type="button" disabled={!layoutDraft || isSaving || !layoutReady || isUploadingBgImage || Object.keys(businessColorDraft).length > 0}
                         onClick={() => layoutDraft && void handleLayoutMode(layoutDraft)}>{isSaving ? "Saving…" : "Publish layout"}</Button>
                       <Button type="button" variant="outline" disabled={!layoutDraft || isSaving} onClick={() => setLayoutDraft(null)}>Discard preview</Button>
-                      {lastLayout && PROFILE_LAYOUTS.some(l => l.id === lastLayout) && <Button type="button" variant="ghost" disabled={isSaving}
+                      {lastLayout && PROFILE_LAYOUTS.some(l => l.id === lastLayout) && <Button type="button" variant="ghost" disabled={isSaving || !layoutReady}
                         onClick={() => setLayoutDraft(lastLayout === layoutMode ? null : lastLayout)}>Undo last layout change</Button>}
                     </div>
                     {Object.keys(businessColorDraft).length > 0 && <p className="text-xs text-muted-foreground">Save your existing business colour edits before publishing a different layout.</p>}
