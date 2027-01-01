@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { handleCors } from "./_lib/cors.js";
 import { isRateLimited, getClientIp, tooManyRequests } from "./_lib/rate-limit.js";
 import { sanitize, isOneOf, badRequest } from "./_lib/validate.js";
+import subscriberConsentHandler from "./_lib/subscriber-consent.js";
 
 const supabaseAdmin = createClient(
   process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "",
@@ -34,6 +35,7 @@ function getOS(ua: string): string {
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
+  if (req.query.scope === "subscribers") return subscriberConsentHandler(req, res);
   if (handleCors(req, res)) return;
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
 

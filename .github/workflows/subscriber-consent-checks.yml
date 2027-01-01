@@ -1,0 +1,50 @@
+name: Subscriber consent checks
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: synthetic-ci-only
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec vitest run tests/subscriber-consent.test.ts
+      - name: Isolated PostgreSQL acceptance
+        env:
+          TEST_DB_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          for input in tests/sql/subscriber-consent-fixture.sql docs/sql/creator-subscriber-consent-forward.sql tests/sql/subscriber-consent-acceptance.sql; do
+            docker exec -i "$TEST_DB_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres < "$input"
+          done
+          pids=()
+          for n in {1..8}; do
+            printf "SET ROLE service_role; SELECT public.creator_email_request_v1('fictional-one','10000000-0000-0000-0000-000000000001','race@example.invalid',null,null,null);" | docker exec -i "$TEST_DB_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres > /dev/null &
+            pids+=("$!")
+          done
+          for pid in "${pids[@]}"; do wait "$pid"; done
+          count=$(docker exec "$TEST_DB_CONTAINER" psql -X -At -v ON_ERROR_STOP=1 -U postgres -d postgres -c "SELECT count(*) FROM public.subscribers WHERE email='race@example.invalid' AND is_active=false")
+          test "$count" = 1
+          docker exec "$TEST_DB_CONTAINER" createdb -U postgres deployed_shape
+          for input in tests/sql/subscriber-consent-fixture.sql tests/sql/subscriber-consent-deployed-shape.sql docs/sql/creator-subscriber-consent-forward.sql tests/sql/subscriber-consent-acceptance.sql; do
+            docker exec -i "$TEST_DB_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d deployed_shape < "$input"
+          done
+      - run: pnpm build
