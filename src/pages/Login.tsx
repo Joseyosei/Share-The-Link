@@ -1,3 +1,4 @@
+import { NewYearGreeting } from "@/components/NewYearGreeting";
 import { useState, useEffect } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { Mail, Lock, Eye, EyeOff, ArrowLeft, Loader2 } from "lucide-react";
@@ -99,6 +100,7 @@ const Login = () => {
           </Link>
         </div>
         <div className="liquid-glass glass-specular rounded-2xl shadow-2xl p-8 animate-scale-in">
+          <NewYearGreeting />
           <h1 className="text-3xl font-bold text-foreground mb-2">Welcome back</h1>
           <p className="text-muted-foreground mb-6">
             Don't have an account?{" "}

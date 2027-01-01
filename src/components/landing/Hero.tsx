@@ -1,3 +1,4 @@
+import { NewYearGreeting } from "@/components/NewYearGreeting";
 import { Link } from "react-router-dom";
 import { ArrowRight, CalendarDays, Link2, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -10,6 +11,7 @@ export const Hero = () => (
     </div>
     <div className="relative mx-auto grid max-w-6xl items-center gap-12 lg:grid-cols-[1.25fr_1fr] lg:gap-16">
       <div>
+        <NewYearGreeting />
         <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-sm font-medium text-white">
           <Link2 className="h-4 w-4" aria-hidden="true" /> For coaches, educators, and creators
         </p>
