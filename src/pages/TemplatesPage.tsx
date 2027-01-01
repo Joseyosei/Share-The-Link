@@ -295,7 +295,7 @@ const TemplatesPage = () => {
             </p>
           </div>
 
-          <div className="text-center mb-8"><Button asChild variant="outline"><Link to="/dashboard/website">Explore the new website theme marketplace</Link></Button></div>
+          <div className="text-center mb-8"><Button asChild variant="outline" className="h-auto max-w-full whitespace-normal py-2 text-center"><Link to="/dashboard/website">Explore the new website theme marketplace</Link></Button></div>
           <section className="max-w-5xl mx-auto mb-12 rounded-2xl border bg-card p-4 sm:p-6" aria-labelledby="new-layouts-heading">
             <h2 id="new-layouts-heading" className="text-2xl font-bold">Profile looks, not just colours</h2>
             <p className="text-sm text-muted-foreground mt-2 mb-5">Fictional design samples. Choose and preview any of these layouts in Dashboard → Appearance → Features; publishing is always your choice.</p>
