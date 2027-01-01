@@ -1261,6 +1261,8 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      apple_signup_ready: { Args: Record<string, never>; Returns: boolean }
+      complete_apple_profile: { Args: { p_username: string; p_display_name: string }; Returns: string }
       get_public_links: {
         Args: { lookup_username: string }
         Returns: {

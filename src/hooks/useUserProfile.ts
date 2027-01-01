@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { hasAppleProvider } from "@/lib/apple-auth";
 
 interface UserProfile {
   id: string;
@@ -52,6 +53,8 @@ export const useUserProfile = () => {
           email: user.email,
         });
       } else {
+        // Apple accounts use explicit handle setup; never derive a public identity from private relay email.
+        if(hasAppleProvider(user)) throw new Error("Complete Apple profile setup first.");
         // Profile doesn't exist yet, create it
         const username = user.user_metadata?.username || 
                         user.email?.split("@")[0]?.toLowerCase().replace(/[^a-z0-9]/g, "") ||

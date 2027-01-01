@@ -45,6 +45,14 @@
           "value": "default-src 'none'; script-src 'sha256-jCrViutre7X3ZhMoCMzZpphvG1f0584aaqMffp8TqGY=' https://platform.twitter.com; style-src 'unsafe-inline'; frame-src https://platform.twitter.com https://syndication.twitter.com; connect-src https://platform.twitter.com https://syndication.twitter.com https://cdn.syndication.twimg.com; img-src data: https://*.twimg.com; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox"
         }
       ]
+    },
+    {
+      "source": "/auth/apple/callback",
+      "headers": [
+        {"key": "Referrer-Policy", "value": "no-referrer"},
+        {"key": "Cache-Control", "value": "no-store"},
+        {"key": "X-Robots-Tag", "value": "noindex, nofollow"}
+      ]
     }
   ],
   "rewrites": [
