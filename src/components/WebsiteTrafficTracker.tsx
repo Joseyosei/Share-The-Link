@@ -1,35 +1,29 @@
 import { useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
-import { coarseTrafficSource, getTrafficBrowserId, isTrafficOrigin, isTrafficPage, readTrafficConsent,
+import { coarseTrafficSource, getTrafficBrowserId, trafficClientEnabled, trafficNavigation, readTrafficConsent,
   TRAFFIC_CONSENT_EVENT, TRAFFIC_CONSENT_KEY, type TrafficConsent, type TrafficSource } from "@/lib/founder-website-traffic";
 
 // Mounted once inside the router. Excludes dashboards, individual profiles, shops,
 // forms, callbacks, localhost and preview deployments. No requests before consent.
 export function WebsiteTrafficTracker() {
   const location = useLocation();
-  const last = useRef<{ key: string; page: string } | null>(null);
+  const last = useRef<string | null>(null);
   const source = useRef<TrafficSource | null>(null);
   useEffect(() => {
-    if (!isTrafficOrigin(window.location.origin)) return;
+    if (!trafficClientEnabled(import.meta.env.VITE_FOUNDER_WEBSITE_ANALYTICS_ENABLED, window.location.origin)) return;
     const record = () => {
       try {
         const consent: TrafficConsent = readTrafficConsent(window.localStorage);
-        if (consent !== "accepted") {
-          source.current = null;
-          // Keep the last sent route, so consent toggling on one page cannot double-count it.
-          return;
-        }
-        if (!isTrafficPage(location.pathname)) {
-          last.current = null;
-          return;
-        }
-        if (last.current?.page === location.pathname) return;
+        const nav = trafficNavigation(last.current, location.pathname, consent);
+        last.current = nav.sentPath;
+        if (consent !== "accepted") source.current = null;
+        if (!nav.shouldRecord) return;
         const visitorId = getTrafficBrowserId(window.localStorage, Date.now(), () => crypto.randomUUID());
         if (!visitorId) return;
         // Initial attribution only after explicit consent; values are never transmitted verbatim.
         source.current ??= coarseTrafficSource(location.search, document.referrer);
         const body = { visitorId, eventId: crypto.randomUUID(), page: location.pathname, source: source.current };
-        last.current = { key: location.key, page: location.pathname };
+        last.current = location.pathname;
         void fetch("/api/analytics-data?scope=website-traffic", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body), credentials: "omit", cache: "no-store",

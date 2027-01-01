@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { changeWebsiteAnalyticsConsent } from "@/components/CookieConsent";
-import { readTrafficConsent, TRAFFIC_CONSENT_EVENT, type TrafficConsent } from "@/lib/founder-website-traffic";
+import { trafficClientEnabled, readTrafficConsent, TRAFFIC_CONSENT_EVENT, type TrafficConsent } from "@/lib/founder-website-traffic";
 import { Navbar } from "@/components/landing/Navbar";
 import { Footer } from "@/components/landing/Footer";
 
 const PrivacyPage = () => {
   const [consent, setConsent] = useState<TrafficConsent>(null);
   const [choiceError, setChoiceError] = useState(false);
+  const collectionEnabled = trafficClientEnabled(import.meta.env.VITE_FOUNDER_WEBSITE_ANALYTICS_ENABLED, typeof window !== "undefined" ? window.location.origin : null);
   useEffect(() => {
     const update = () => {
       try { setConsent(readTrafficConsent(window.localStorage)); } catch { setConsent(null); }
@@ -94,6 +95,7 @@ const PrivacyPage = () => {
               <div>
                 <h2 className="text-2xl font-bold text-foreground mb-4">6. Optional public website analytics</h2>
                 <p className="text-muted-foreground">If enabled and you explicitly accept, Share The Link uses a randomly generated first-party browser identifier, which expires after 90 days. Public website analytics count page views and distinct consenting browser identifiers, not verified individual people. We record a hashed identifier, hashed event ID, timestamp, coarse page category and coarse traffic-source category. This collection does not include account details, profile usernames, full URLs, query strings, referrers, IP addresses or device fingerprints. It excludes private dashboard pages and creator profiles. Browser storage is removed on rejection, and future collection stops. Previously collected records stop appearing in reports after 90 days and are removed by scheduled daily cleanup (normally within the next day). Website services remain available if you reject analytics.</p>
+                {!collectionEnabled && <p className="text-sm text-muted-foreground mt-2">Website analytics collection is not activated on this deployment. You can still change a saved preference.</p>}
                 <div className="flex flex-wrap gap-2 mt-4">
                   <Button onClick={() => choose("accepted")} variant={consent === "accepted" ? "default" : "outline"}>Accept website analytics</Button>
                   <Button onClick={() => choose("rejected")} variant={consent === "rejected" ? "default" : "outline"}>Reject website analytics</Button>

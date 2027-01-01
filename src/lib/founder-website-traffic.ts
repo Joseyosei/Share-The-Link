@@ -21,6 +21,14 @@ export const isRandomId = (value: unknown): value is string => typeof value === 
 export const isTrafficOrigin = (origin: unknown) => typeof origin === "string" && TRAFFIC_ORIGINS.some(x => x === origin);
 export const isTrafficPage = (path: unknown): path is TrafficPage => typeof path === "string" && TRAFFIC_PAGES.some(x => x === path);
 export const isTrafficSource = (source: unknown): source is TrafficSource => typeof source === "string" && TRAFFIC_SOURCES.some(x => x === source);
+export const trafficClientEnabled = (flag: unknown, origin: unknown) => flag === "true" && isTrafficOrigin(origin);
+
+// Reset page dedupe on *every* navigation (including private or rejected routes).
+// A consent toggle on the same already-counted page is not a new view.
+export function trafficNavigation(lastSentPath: string | null, currentPath: string, consent: TrafficConsent) {
+  const sentPath = lastSentPath === currentPath ? lastSentPath : null;
+  return { sentPath, shouldRecord: consent === "accepted" && isTrafficPage(currentPath) && sentPath === null };
+}
 
 export function readTrafficConsent(storage: StorageLike): TrafficConsent {
   if (rejectedInMemory.has(storage)) return "rejected";

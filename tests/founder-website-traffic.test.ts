@@ -2,7 +2,7 @@ import { describe,it,expect,vi,beforeEach } from "vitest";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { TRAFFIC_CONSENT_KEY,TRAFFIC_ID_KEY,TRAFFIC_MAX_AGE_MS,readTrafficConsent,writeTrafficConsent,getTrafficBrowserId,
-  isTrafficOrigin,isTrafficPage,coarseTrafficSource,parseTrafficEvent,parseTrafficSnapshot } from "../src/lib/founder-website-traffic";
+  isTrafficOrigin,isTrafficPage,trafficClientEnabled,trafficNavigation,coarseTrafficSource,parseTrafficEvent,parseTrafficSnapshot } from "../src/lib/founder-website-traffic";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createElement } from "react";
 import { WebsiteTrafficCard } from "../src/components/admin/WebsiteTrafficCard";
@@ -62,9 +62,21 @@ describe("website traffic consent and payload",()=>{
     expect(parseTrafficEvent(valid)).toEqual(valid);
     for(const x of [null,[],{...valid,ip:"private"},{...valid,eventId:"random"},{...valid,page:"/user"},{...valid,source:"raw campaign"},{...valid,source:"https://private.test"}])expect(parseTrafficEvent(x)).toBeNull();
   });
+  it("counts return navigation after rejected/private pages but not same-page consent toggles",()=>{
+    expect(trafficNavigation(null,"/pricing","accepted")).toEqual({sentPath:null,shouldRecord:true});
+    expect(trafficNavigation("/pricing","/pricing","rejected")).toEqual({sentPath:"/pricing",shouldRecord:false});
+    expect(trafficNavigation("/pricing","/pricing","accepted")).toEqual({sentPath:"/pricing",shouldRecord:false});
+    const gone=trafficNavigation("/pricing","/dashboard/admin","rejected");
+    expect(gone).toEqual({sentPath:null,shouldRecord:false});
+    expect(trafficNavigation(gone.sentPath,"/pricing","accepted").shouldRecord).toBe(true);
+    expect(trafficClientEnabled(undefined,"https://sharethelink.app")).toBe(false);
+    expect(trafficClientEnabled("true","https://preview.vercel.app")).toBe(false);
+    expect(trafficClientEnabled("true","https://sharethelink.app")).toBe(true);
+  });
   it("tracks only once per current path and omits credentials and referrers",()=>{
     const source=read("src/components/WebsiteTrafficTracker.tsx");
-    expect(source).toContain('last.current?.page === location.pathname');
+    expect(source).toContain('trafficNavigation(last.current, location.pathname, consent)');
+    expect(source).toContain("VITE_FOUNDER_WEBSITE_ANALYTICS_ENABLED");
     expect(source).toContain('credentials: "omit"');
     expect(source).toContain('referrerPolicy: "no-referrer"');
     expect(source).not.toContain("authFetch");

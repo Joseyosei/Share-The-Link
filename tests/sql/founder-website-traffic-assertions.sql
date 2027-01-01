@@ -37,7 +37,8 @@ begin
   if (public.founder_website_traffic_snapshot('00000000-0000-4000-8000-000000000001',7)->>'pageViews')::int<>4
     or (public.founder_website_traffic_snapshot('00000000-0000-4000-8000-000000000001',30)->>'pageViews')::int<>5
     or (public.founder_website_traffic_snapshot('00000000-0000-4000-8000-000000000001',90)->>'uniqueBrowsers')::int<>3 then raise exception 'rolling windows incorrect'; end if;
-  if public.prune_founder_website_traffic()<>1 or exists(select 1 from public.founder_website_visits where event_hash=repeat('6',64)) then raise exception 'prune failed'; end if;
+  if public.prune_founder_website_traffic()<>1 then raise exception 'prune returned incorrect count'; end if;
+  if exists(select 1 from public.founder_website_visits where event_hash=repeat('6',64)) then raise exception 'expired event was not deleted'; end if;
   update public.founder_website_daily_budget set page_views=2500 where utc_day=(now() at time zone 'UTC')::date;
   begin
     perform public.record_founder_website_visit(repeat('e',64),repeat('7',64),'other','search');
