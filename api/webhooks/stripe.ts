@@ -4,6 +4,7 @@ import { recordFounderEvent } from "../_lib/founder-events.js";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import Stripe from "stripe";
 import { commerceWebhook } from "../_lib/digital-commerce.js";
+import { tipTestWebhook } from "../_lib/tip-test.js";
 import { createClient } from "@supabase/supabase-js";
 
 const stripe = new Stripe(subscriptionStripeKey()!, {
@@ -73,6 +74,8 @@ async function upsertSubscription(userId: string, subscription: any, tier: strin
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
+  // A separate test-only signing secret; never falls back to subscription/commerce events.
+  if(req.query?.scope==="tip-test")return tipTestWebhook(req,res);
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
 
   let event: Stripe.Event;
