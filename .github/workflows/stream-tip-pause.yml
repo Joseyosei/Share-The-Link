@@ -29,5 +29,8 @@ jobs:
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f tests/stream-tip-pause-fixture.sql
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f scripts/pause-unverified-stream-tips.sql
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f tests/stream-tip-pause-assertions.sql
-      - run: npm install --no-audit --no-fund
-      - run: npm run build
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run build
