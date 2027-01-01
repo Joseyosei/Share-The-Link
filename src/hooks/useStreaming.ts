@@ -229,7 +229,7 @@ export const useStreaming = () => {
         title: "Stream ended",
         description: skipRecording 
           ? "Your stream has ended."
-          : "Your stream has been saved and recorded.",
+          : "Your stream has ended. Replay saving is a separate step.",
       });
 
       return data;
@@ -296,58 +296,9 @@ export const useStreaming = () => {
     }
   };
 
-  // Send tip (record directly in DB)
-  const sendTip = async (streamId: string, amount: number, tipperName: string, tipMessage?: string) => {
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      
-      const creatorAmount = amount * 0.9;
-      const platformFee = amount * 0.1;
-
-      // Insert tip record
-      const { error: tipError } = await supabase.from("stream_tips").insert({
-        stream_id: streamId,
-        tipper_id: user?.id || null,
-        tipper_name: tipperName,
-        amount,
-        creator_amount: creatorAmount,
-        platform_fee: platformFee,
-        message: tipMessage || null,
-      });
-
-      if (tipError) throw tipError;
-
-      // Update stream total tips
-      await supabase
-        .from("streams")
-        .update({ total_tips: currentStream ? (currentStream.total_tips || 0) + amount : amount })
-        .eq("id", streamId);
-
-      // Also add a chat message about the tip
-      await supabase.from("stream_chat").insert({
-        stream_id: streamId,
-        user_id: user?.id || null,
-        username: tipperName,
-        message: `Tipped $${amount}${tipMessage ? ` - "${tipMessage}"` : ""}`,
-        message_type: "tip",
-        is_highlighted: true,
-      });
-
-      toast({
-        title: "Tip sent!",
-        description: `You tipped $${amount}. Thank you for supporting the creator!`,
-      });
-
-      return { success: true };
-    } catch (error) {
-      const errMsg = error instanceof Error ? error.message : "Failed to process tip";
-      toast({
-        title: "Error",
-        description: errMsg,
-        variant: "destructive",
-      });
-      throw error;
-    }
+  // Kept for callers; no direct writes or optimistic payment success.
+  const sendTip = async (_streamId: string, _amount: number, _tipperName: string, _tipMessage?: string) => {
+    throw new Error("Stream tips are temporarily unavailable.");
   };
 
   // Subscribe to chat messages
