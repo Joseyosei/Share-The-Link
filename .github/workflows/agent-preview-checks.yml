@@ -1,0 +1,55 @@
+name: Agent preview checks
+on:
+  pull_request:
+    paths:
+      - 'api/_lib/agents/**'
+      - 'api/_lib/recording-upload.ts'
+      - 'src/components/admin/AgentOpsPanel.tsx'
+      - 'src/components/streaming/StreamingComponents.tsx'
+      - 'src/pages/DashboardMedia.tsx'
+      - 'docs/sql/agent-preview-staging.sql'
+      - 'tests/agent-preview.test.ts'
+      - 'tests/sql/agent-preview-fixtures.sql'
+      - '.github/workflows/agent-preview-checks.yml'
+permissions:
+  contents: read
+jobs:
+  application:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec vitest run tests/agent-preview.test.ts
+      - run: pnpm build
+  database:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: fixture-only
+          POSTGRES_DB: stl_agent_fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: fixture-only
+      PGDATABASE: stl_agent_fixture
+    steps:
+      - uses: actions/checkout@v4
+      - run: psql -X -v ON_ERROR_STOP=1 -f tests/sql/agent-preview-fixtures.sql

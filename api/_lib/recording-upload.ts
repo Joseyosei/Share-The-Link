@@ -9,17 +9,15 @@
  *
  * POST /api/upload-video?action=finalize
  *   Called after the upload. Verifies ownership, writes the stream_recordings row
- *   (the Media page reads it), links it to the stream, and starts the post-stream agent.
+ *   (the Media page reads it), links it to the stream. AI assistance is paused.
  */
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
-import { waitUntil } from "@vercel/functions";
 import { handleCors } from "./cors.js";
 import { verifyAuth, unauthorized } from "./auth.js";
 import { isRateLimited, getClientIp, tooManyRequests } from "./rate-limit.js";
 import { sanitizeString, isValidUUID } from "./validate.js";
-import { supabaseAdmin, runWorkflow } from "./agents/runtime.js";
-import { WORKFLOWS } from "./agents/workflows.js";
+import { supabaseAdmin } from "./agents/runtime.js";
 
 const MAX_RECORDING_BYTES = 2 * 1024 * 1024 * 1024; // 2 GB
 const MAX_THUMBNAIL_BYTES = 5 * 1024 * 1024;
@@ -113,16 +111,15 @@ async function finalize(b: any, res: VercelResponse, userId: string) {
     title: sanitizeString(b.title, 200) || "Stream Recording",
     description: sanitizeString(b.description, 2000) || null,
     duration: Math.max(0, Math.min(Number(b.duration) || 0, 6 * 3600)),
-    size_bytes: Math.max(0, Number(b.size_bytes) || 0),
-    visibility: "public",
-    ai_status: "pending",
+
   };
 
   // One replay per stream: update if a retry already created it
-  const { data: existing } = await supabaseAdmin.from("stream_recordings").select("id").eq("stream_id", streamId).maybeSingle();
+  const { data: existing, error: lookupError } = await supabaseAdmin.from("stream_recordings").select("id").eq("stream_id", streamId).eq("user_id", userId).maybeSingle();
+  if (lookupError) return res.status(409).json({ error: "Could not verify an existing recording for this stream. No replay row was changed." });
   const { data: recording, error } = existing
-    ? await supabaseAdmin.from("stream_recordings").update(row).eq("id", existing.id).select().single()
-    : await supabaseAdmin.from("stream_recordings").insert({ ...row, view_count: 0 }).select().single();
+    ? await supabaseAdmin.from("stream_recordings").update(row).eq("id", existing.id).eq("user_id",userId).select().single()
+    : await supabaseAdmin.from("stream_recordings").insert({ ...row, visibility: "public", view_count: 0 }).select().single();
 
   if (error || !recording) {
     console.error("finalize insert error:", error);
@@ -134,16 +131,7 @@ async function finalize(b: any, res: VercelResponse, userId: string) {
     .update({ recording_url: row.video_url, thumbnail_url: thumbnailUrl })
     .eq("id", streamId);
 
-  // Let the post-stream agent write description, key moments, tags and social posts
-  // after we respond. The Media page shows "AI is writing..." until ai_status flips.
-  waitUntil(
-    runWorkflow(WORKFLOWS["post-stream"], { userId, subjectId: streamId, trigger: "event" })
-      .catch((e) => console.error("post-stream agent failed:", e))
-      .finally(() =>
-        // If the agent never saved metadata, don't leave the card stuck on "AI is writing..."
-        supabaseAdmin.from("stream_recordings").update({ ai_status: "failed" }).eq("stream_id", streamId).eq("ai_status", "pending")
-      )
-  );
-
-  return res.status(200).json({ success: true, recording });
+  // Saving a recording must not trigger an unverified agent or overwrite its
+  // existing visibility during retries. AI execution is separately gated.
+  return res.status(200).json({ success: true, recording, aiMetadataStatus: "unavailable" });
 }
