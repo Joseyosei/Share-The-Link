@@ -1,6 +1,6 @@
 import { ArrowUpRight, Copy, Github, Globe, Image as ImageIcon, Instagram, Linkedin, Mail, Music2, MoveDiagonal2, X, Youtube } from "lucide-react";
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
-import { businessDestination, businessSocials, organizeBusinessLinks, type BusinessProfileLink } from "@/lib/business-profile";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { businessAvatarSource, businessDestination, businessSocials, organizeBusinessLinks, type BusinessProfileLink } from "@/lib/business-profile";
 import "./business-profile.css";
 
 interface BusinessProfileProps {
@@ -45,7 +45,7 @@ export function BusinessProfile({
   const socialLinks = businessSocials(socials);
   const featuredTitle = featured.every(link => link.link_group?.trim().toLowerCase() === "featured in") ? "Featured in" : "Featured links";
   const initials = name.trim().split(/\s+/).slice(0, 2).map(word => Array.from(word)[0] || "").join("").toLocaleUpperCase();
-  const avatar = businessDestination(avatarUrl);
+  const avatar = useMemo(() => businessAvatarSource(avatarUrl), [avatarUrl]);
   const email = typeof publicEmail === "string" && /^[a-z0-9.!#$%&'*+\/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(publicEmail) && publicEmail.length <= 160 ? publicEmail : "";
   const contact = [...groups.values()].flat().find(link => /^contact(?:\b|$)|^email(?:\b|$)/i.test(link.title.trim()));
   const wallpaper = businessDestination(backgroundImage)?.href || defaultWall;
@@ -129,8 +129,8 @@ export function BusinessProfile({
               onClick={e => { if (e.detail === 0 && !reduce()) release({ x: 26, y: 12 }); }}>
               <span className="stl-business-badge-top" aria-hidden="true"><span>SHARE THE LINK</span><span>BUSINESS</span></span>
               <span className="stl-business-portrait" aria-hidden="true">
-                {avatar && badAvatar !== avatar.href
-                  ? <img src={avatar.href} alt="" onError={() => setBadAvatar(avatar.href)} draggable={false} />
+                {avatar && badAvatar !== avatar
+                  ? <img key={avatar} src={avatar} alt="" onError={() => setBadAvatar(avatar)} draggable={false} />
                   : <span>{initials || "STL"}</span>}
               </span>
               <span className="stl-business-signature"><span>{name}</span><small>@{username}</small></span>
