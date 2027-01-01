@@ -1,5 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
-import { parsePlacements, type CardLayoutMode, type CardPlacement } from "./profile-card-layout";
+import { boundedCardRead, parsePlacements, type CardLayoutMode, type CardPlacement } from "./profile-card-layout";
 export type LayoutSnapshot={revision:number;cards:CardPlacement[]};
 function snapshot(data:unknown):LayoutSnapshot {
  if(!data||typeof data!=="object")throw Error("Invalid layout response");
@@ -27,8 +27,10 @@ export async function publishCardLayout(owner:string,mode:CardLayoutMode,revisio
  return result;
 }
 export async function publicCardLayout(username:string,mode:CardLayoutMode):Promise<CardPlacement[]>{
- try{
-  const {data,error}=await (supabase as any).rpc("get_public_profile_card_layout",{lookup_username:username,p_mode:mode});
-  return error?[]:parsePlacements(data||[]);
- }catch{return [];}
+ return boundedCardRead((async()=>{
+  try{
+   const {data,error}=await (supabase as any).rpc("get_public_profile_card_layout",{lookup_username:username,p_mode:mode});
+   return error?[]:parsePlacements(data||[]);
+  }catch{return [];}
+ })());
 }

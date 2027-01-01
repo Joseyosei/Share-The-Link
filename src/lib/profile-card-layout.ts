@@ -41,3 +41,11 @@ export function moveCard(cards:CardPlacement[],from:string,to:string):CardPlacem
  const next=[...cards];const [card]=next.splice(a,1);next.splice(b,0,card);return next;
 }
 export const bentoPlacement=(size:CardSize)=>size==="feature"?"2x2":size==="wide"?"2x1":"1x1";
+
+/** An optional appearance read must never hold the actual profile hostage. */
+export async function boundedCardRead(read:Promise<CardPlacement[]>,timeoutMs=1500):Promise<CardPlacement[]>{
+ let timer:ReturnType<typeof setTimeout>|undefined;
+ try{
+  return await Promise.race([read.catch(()=>[]),new Promise<CardPlacement[]>(resolve=>{timer=setTimeout(()=>resolve([]),timeoutMs);})]);
+ }finally{if(timer)clearTimeout(timer);}
+}

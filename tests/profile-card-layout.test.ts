@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { parsePlacements, reconcilePlacements, orderCards, resizeCard, stepCardSize, moveCard, bentoPlacement, isCardLayoutMode, MAX_LAYOUT_CARDS } from "../src/lib/profile-card-layout";
+import { describe, expect, it, vi } from "vitest";
+import { parsePlacements, reconcilePlacements, orderCards, resizeCard, stepCardSize, moveCard, bentoPlacement, boundedCardRead, isCardLayoutMode, MAX_LAYOUT_CARDS } from "../src/lib/profile-card-layout";
 const id=(n:number)=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
 const links=[{id:id(1),title:"A"},{id:id(2),title:"B",bento_size:"2x1"},{id:id(3),title:"C"}];
 describe("profile card arrangements",()=>{
@@ -17,6 +17,15 @@ describe("profile card arrangements",()=>{
   expect(reconcilePlacements(links,saved)).toEqual([{id:id(3),size:"feature"},{id:id(1),size:"wide"},{id:id(2),size:"wide"}]);
   expect(orderCards(links,saved).map(l=>l.id)).toEqual([id(3),id(1),id(2)]);
   expect(orderCards(links,[])).toEqual(links);
+ });
+ it("falls back to actual profile defaults when optional layout storage times out or errors",async()=>{
+  vi.useFakeTimers();
+  try{
+   const pending=boundedCardRead(new Promise(()=>{}),100);
+   await vi.advanceTimersByTimeAsync(101);
+   expect(await pending).toEqual([]);
+   expect(await boundedCardRead(Promise.reject(Error("unavailable")))).toEqual([]);
+  }finally{vi.useRealTimers();}
  });
  it("moves and resizes immutable draft copies, preserving old snapshot for undo",()=>{
   const original=reconcilePlacements(links,[]);

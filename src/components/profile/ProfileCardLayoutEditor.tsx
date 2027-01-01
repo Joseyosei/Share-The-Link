@@ -70,7 +70,7 @@ export function ProfileCardLayoutEditor({owner,mode,links,sample=false}:{owner:s
  };
  return <section className="rounded-xl border p-3 sm:p-5 space-y-4" aria-label="Card arrangement editor">
   <div><h3 className="font-semibold text-lg">Arrange your cards</h3><p className="text-sm text-muted-foreground">Drag to reorder, use the arrow keys/buttons, or resize to Small, Wide and Feature. The original links and legacy layouts stay unchanged. Business links stay in their existing featured/grouped sections.</p></div>
-  {sample?<p className="text-xs font-medium">Fictional sandbox preview · publishing changes this demo only.</p>:!ready&&<p className="text-xs text-muted-foreground">Loading saved card arrangement. Publishing requires the new database contract.</p>}
+  {sample?<p className="text-xs font-medium">Fictional sandbox preview · publishing changes this demo only.</p>:!ready&&<p className="text-xs text-muted-foreground">{notice ? "Preview only. Real publishing is unavailable until the database contract can be verified." : "Loading saved card arrangement. Publishing requires the new database contract."}</p>}
   {links.length>MAX_LAYOUT_CARDS&&<p className="text-xs text-muted-foreground">The first {MAX_LAYOUT_CARDS} active links can be arranged. Remaining links keep their original order.</p>}
   {notice&&<p role="status" className="text-sm border rounded-lg p-2">{notice}</p>}
   {current.length===0?<p className="text-sm text-muted-foreground">Add an active link first.</p>:<DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={finishDrag}>
