@@ -1,6 +1,5 @@
 import { useState, useEffect } from "react";
 import { Play, Eye, Clock, Trash2, Globe, Upload, Radio, ExternalLink, Video, Lock, Link2, Film, Edit2, Sparkles, Loader2, Copy, Share2 } from "lucide-react";
-import { authFetch } from "@/lib/auth-fetch";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -75,7 +74,6 @@ const DashboardMedia = () => {
   const [playingVideo, setPlayingVideo] = useState<MediaItem | null>(null);
 
   const [postsFor, setPostsFor] = useState<Recording | null>(null);
-  const [rerunning, setRerunning] = useState<string | null>(null);
 
   useEffect(() => {
     fetchMyMedia();
@@ -103,33 +101,6 @@ const DashboardMedia = () => {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  // Fallback poll while an AI write-up is in progress
-  useEffect(() => {
-    if (!recordings.some((r) => r.ai_status === "pending")) return;
-    const t = setInterval(() => fetchMyMedia(true), 8000);
-    return () => clearInterval(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [recordings]);
-
-  const rerunAI = async (rec: Recording) => {
-    setRerunning(rec.id);
-    setRecordings((prev) => prev.map((r) => (r.id === rec.id ? { ...r, ai_status: "pending" } : r)));
-    try {
-      const res = await authFetch("/api/ai-agent?action=agents&op=run", {
-        method: "POST",
-        body: JSON.stringify({ workflow: "post-stream", stream_id: rec.stream_id }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.error || "AI run failed");
-      toast({ title: "AI details updated" });
-    } catch (err) {
-      toast({ title: "AI run failed", description: err instanceof Error ? err.message : "", variant: "destructive" });
-    } finally {
-      setRerunning(null);
-      fetchMyMedia(true);
-    }
-  };
 
   const fetchMyMedia = async (silent = false) => {
     if (!silent) setLoading(true);
@@ -416,7 +387,7 @@ const DashboardMedia = () => {
                           <div className="flex flex-wrap items-center gap-1.5 mt-2">
                             {(item as Recording).ai_status === "pending" && (
                               <Badge variant="secondary" className="text-[10px] gap-1">
-                                <Loader2 className="w-3 h-3 animate-spin" /> AI is writing details...
+                                AI metadata not confirmed
                               </Badge>
                             )}
                             {((item as Recording).tags || []).slice(0, 5).map((t) => (
@@ -432,11 +403,11 @@ const DashboardMedia = () => {
                                 variant="ghost"
                                 size="sm"
                                 className="h-6 px-2 text-xs"
-                                disabled={rerunning === item.id}
-                                onClick={() => rerunAI(item as Recording)}
+                                disabled
+                                title="Replay AI metadata generation is paused"
                               >
                                 <Sparkles className="w-3 h-3 mr-1" />
-                                {(item as Recording).ai_status === "ready" ? "Regenerate" : "Write with AI"}
+                                AI metadata unavailable
                               </Button>
                             )}
                           </div>

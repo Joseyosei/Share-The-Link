@@ -26,28 +26,6 @@ export const GoLiveModal = ({ isOpen, onClose, onStreamCreated, createStreamFn, 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [error, setError] = useState("");
-  const [suggesting, setSuggesting] = useState(false);
-
-  const suggestWithAI = async () => {
-    setSuggesting(true);
-    setError("");
-    try {
-      const res = await authFetch("/api/ai-agent?action=agents&op=run", {
-        method: "POST",
-        body: JSON.stringify({ workflow: "go-live-prep", idea: title || description }),
-      });
-      const json = await res.json().catch(() => ({}));
-      const out = json?.run?.output;
-      if (!res.ok || !out?.title) throw new Error(json?.error || json?.run?.error || "No suggestion returned");
-      setTitle(out.title);
-      setDescription(out.description || "");
-    } catch (err: any) {
-      setError(err?.message || "AI suggestion failed");
-    } finally {
-      setSuggesting(false);
-    }
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
@@ -77,9 +55,9 @@ export const GoLiveModal = ({ isOpen, onClose, onStreamCreated, createStreamFn, 
           <div>
             <div className="flex items-center justify-between">
               <label className="text-sm font-medium text-foreground">Stream Title *</label>
-              <Button type="button" variant="ghost" size="sm" className="h-7 text-xs" onClick={suggestWithAI} disabled={suggesting}>
-                {suggesting ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Sparkles className="w-3 h-3 mr-1" />}
-                Suggest with AI
+              <Button type="button" variant="ghost" size="sm" className="h-7 text-xs" disabled title="AI suggestions are paused; manually enter your title and description.">
+                <Sparkles className="w-3 h-3 mr-1" />
+                AI suggestions unavailable
               </Button>
             </div>
             <Input
