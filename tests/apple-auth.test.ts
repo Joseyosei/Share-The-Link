@@ -119,6 +119,7 @@ describe("Apple auth readiness and PKCE",()=>{
   expect(client).toContain("dashboard\\/social\\/callback");
   expect(client).toContain("auth\\/apple\\/callback");
   expect(read("src/pages/AppleAuthCallback.tsx")).toContain("history.replaceState");
+  expect(JSON.parse(read("vercel.json")).headers.find((h:{source:string})=>h.source==="/auth/apple/callback").headers).toContainEqual({key:"Referrer-Policy",value:"no-referrer"});
   const port=read("src/lib/apple-auth-port.ts");
   expect(port).toContain('signInWithOAuth({provider:"apple"');
   expect(port).toContain("exchangeCodeForSession(code)");
