@@ -437,7 +437,7 @@ const ProfilePage = ({ username }: { username?: string }) => {
           });
 
           // Extract new feature settings from RPC result
-          if (row.layout_mode) setLayoutMode(row.layout_mode);
+          setLayoutMode(row.layout_mode || "list");
           if (row.link_animation) setLinkAnimation(row.link_animation);
           if (row.verified_badge) setVerifiedBadge(row.verified_badge);
           if (row.show_member_since) setShowMemberSince(row.show_member_since);
@@ -1543,7 +1543,14 @@ const ProfilePage = ({ username }: { username?: string }) => {
   );
 };
 
+// Route changes remount profile-local state so an opted-in layout (or widget)
+// from one username cannot remain selected on a different public profile.
 export default function Profile() {
+  const { username } = useParams();
+  return <ProfileContent key={username || ""} />;
+}
+
+function ProfileContent() {
   const { username } = useParams<{ username: string }>();
   return <ProfilePage key={username} username={username} />;
 }

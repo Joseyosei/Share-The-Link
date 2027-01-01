@@ -50,6 +50,8 @@ describe("opt-in profile layouts", () => {
    expect(profile).toContain("{renderPage(index)}");
    expect(profile).toContain("{renderPage(currentPage)}");
    expect(profile).toContain("variant={businessLayoutVariant(layoutMode)}");
+   expect(profile).toContain('<ProfileContent key={username || ""}');
+   expect(profile).toContain('setLayoutMode(row.layout_mode || "list")');
    expect(profile).toContain("scrollToSection(shopIdx)");
    expect(profile).toContain("scrollToSection(bookingPageIndex)");
    expect(profile).toContain("{opened && children}");
