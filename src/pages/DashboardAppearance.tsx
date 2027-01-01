@@ -1,5 +1,6 @@
 import { BusinessProfile } from "@/components/profile/BusinessProfile";
-import { BUSINESS_PROFILE_LAYOUT } from "@/lib/business-profile";
+import { PROFILE_LAYOUTS, businessLayoutVariant, isBusinessLayout, layoutUpdate } from "@/lib/profile-layouts";
+import { ProfileLayoutGallery } from "@/components/profile/ProfileLayoutGallery";
 import { BUSINESS_IMAGE_ONLY, isImageWallpaper, BUSINESS_COLOR_CONTROLS, businessAppearance, businessHex, businessProfileSocials, businessPublicEmail, type BusinessColorDraft } from "@/lib/business-profile-palette";
 import { Link } from "react-router-dom";
 import { useState, useEffect, useRef } from "react";
@@ -265,11 +266,6 @@ const categories = [
   { id: "features", name: "Features", icon: Sparkles },
 ];
 
-const LAYOUT_MODES = [
-  { id: "list", label: "Classic List", description: "Vertical stacked links" },
-  { id: "bento", label: "Bento Grid", description: "Magazine-style card grid" },
-  { id: BUSINESS_PROFILE_LAYOUT, label: "Business Profile", description: "Profile badge, featured press and grouped links" },
-];
 
 const LINK_ANIMATIONS = [
   { id: "none", label: "None", description: "No animation" },
@@ -353,6 +349,10 @@ const DashboardAppearance = () => {
 
   // New feature state
   const [layoutMode, setLayoutMode] = useState("list");
+  const [layoutDraft, setLayoutDraft] = useState<string | null>(null);
+  const [lastLayout, setLastLayout] = useState<string | null>(null);
+  const [previewWide, setPreviewWide] = useState(false);
+  const previewLayout = layoutDraft ?? layoutMode;
   const [businessColorDraft, setBusinessColorDraft] = useState<BusinessColorDraft>({});
   const [linkAnimation, setLinkAnimation] = useState("none");
   const [verifiedBadge, setVerifiedBadge] = useState(false);
@@ -586,10 +586,11 @@ const DashboardAppearance = () => {
     if (mode === layoutMode || isSaving || isUploadingBgImage || appearanceLoading) return;
     setIsSaving(true);
     try {
-      const saved = await updateSettings({ layout_mode: mode });
+      const saved = await updateSettings(layoutUpdate(mode));
       if (saved.layout_mode !== mode) throw new Error("Layout was not saved");
+      setLastLayout(layoutMode);
       setLayoutMode(mode);
-      setBusinessColorDraft({});
+      setLayoutDraft(null);
       toast({ title: "Layout saved", description: "Your public profile now uses this layout." });
     } catch {
       toast({ title: "Layout couldn’t be saved", description: "Your previous layout is still selected. Try again.", variant: "destructive" });
@@ -809,10 +810,10 @@ const DashboardAppearance = () => {
     background_type: settings?.background_type,
     ...businessColorDraft,
   };
-  const businessPreview = layoutMode === BUSINESS_PROFILE_LAYOUT && (
+  const businessPreview = isBusinessLayout(previewLayout) && (
     <BusinessProfile preview username={username} name={fullName} bio={profile?.bio || undefined} avatarUrl={profile?.avatar_url || undefined}
       socials={businessProfileSocials(profile?.social_links, links)} links={links}
-      featuredIds={settings?.featured_link_ids ?? undefined} {...businessAppearance(businessFields)}
+      featuredIds={settings?.featured_link_ids ?? undefined} variant={businessLayoutVariant(previewLayout)} previewWide={previewWide} {...businessAppearance(businessFields)}
       publicEmail={businessPublicEmail(profile?.social_links?.business_contact_email)} />
   );
 
@@ -926,19 +927,19 @@ const DashboardAppearance = () => {
 
                   {/* Wallpaper Type Selection */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                    {WALLPAPER_OPTIONS.filter(option => option.id !== BUSINESS_IMAGE_ONLY || layoutMode === BUSINESS_PROFILE_LAYOUT).map((option) => (
+                    {WALLPAPER_OPTIONS.filter(option => option.id !== BUSINESS_IMAGE_ONLY || isBusinessLayout(layoutMode)).map((option) => (
                       <button
                         key={option.id}
                         onClick={() => handleWallpaperType(option.id)}
                         disabled={isSaving || isUploadingBgImage || appearanceLoading}
-                        aria-pressed={wallpaperType === option.id || (layoutMode !== BUSINESS_PROFILE_LAYOUT && option.id === "image" && isImageWallpaper(wallpaperType))}
+                        aria-pressed={wallpaperType === option.id || (!isBusinessLayout(layoutMode) && option.id === "image" && isImageWallpaper(wallpaperType))}
                         className={`aspect-square rounded-xl flex items-center justify-center text-sm font-medium transition-all border-2 ${option.preview} ${
-                          (wallpaperType === option.id || (layoutMode !== BUSINESS_PROFILE_LAYOUT && option.id === "image" && isImageWallpaper(wallpaperType)))
+                          (wallpaperType === option.id || (!isBusinessLayout(layoutMode) && option.id === "image" && isImageWallpaper(wallpaperType)))
                             ? "border-primary ring-2 ring-primary ring-offset-2"
                             : "border-border hover:border-primary/50"
                         }`}
                       >
-                        {(wallpaperType === option.id || (layoutMode !== BUSINESS_PROFILE_LAYOUT && option.id === "image" && isImageWallpaper(wallpaperType))) && (
+                        {(wallpaperType === option.id || (!isBusinessLayout(layoutMode) && option.id === "image" && isImageWallpaper(wallpaperType))) && (
                           <div className="absolute top-2 left-2 w-5 h-5 rounded-full bg-primary flex items-center justify-center">
                             <Check className="w-3 h-3 text-white" />
                           </div>
@@ -1227,48 +1228,39 @@ const DashboardAppearance = () => {
                 <div className="bg-card rounded-2xl p-6 shadow-lg space-y-8">
                   <h2 className="text-xl font-bold text-foreground">Features</h2>
 
-                  {/* Layout Mode */}
-                  <div>
-                    <label className="text-sm font-medium text-foreground mb-3 block">Layout Mode</label>
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                      {LAYOUT_MODES.map((mode) => (
-                        <button
-                          key={mode.id}
-                          type="button"
-                          aria-pressed={layoutMode === mode.id}
-                          disabled={isSaving || isUploadingBgImage || appearanceLoading}
-                          onClick={() => handleLayoutMode(mode.id)}
-                          className={`p-4 rounded-xl border-2 transition-all text-left ${
-                            layoutMode === mode.id
-                              ? "border-primary bg-primary/5 ring-1 ring-primary"
-                              : "border-border hover:border-primary/50"
-                          }`}
-                        >
-                          <div className="flex items-center gap-2 mb-1">
-                            {mode.id === BUSINESS_PROFILE_LAYOUT ? (
-                              <div className="grid h-10 w-8 place-items-center rounded-md border border-emerald-700/40 bg-emerald-100 text-emerald-950"><span className="size-3 rounded-sm bg-emerald-700" /></div>
-                            ) : mode.id === "list" ? (
-                              <div className="flex flex-col gap-1">
-                                <div className="w-16 h-2 rounded-full bg-foreground/30" />
-                                <div className="w-16 h-2 rounded-full bg-foreground/30" />
-                                <div className="w-16 h-2 rounded-full bg-foreground/30" />
-                              </div>
-                            ) : (
-                              <div className="grid grid-cols-2 gap-1">
-                                <div className="w-7 h-7 rounded bg-foreground/30" />
-                                <div className="w-7 h-7 rounded bg-foreground/30" />
-                                <div className="w-14 h-4 rounded bg-foreground/30 col-span-2" />
-                              </div>
-                            )}
-                          </div>
-                          <p className="text-sm font-medium text-foreground">{mode.label}</p>
-                          <p className="text-xs text-muted-foreground">{mode.description}</p>
-                        </button>
-                      ))}
+                  <section aria-labelledby="layout-studio-heading" className="space-y-4">
+                    <div><h3 id="layout-studio-heading" className="text-lg font-bold">Appearance Studio</h3>
+                    <p className="text-sm text-muted-foreground">Choose a layout to preview. Your public page changes only when you publish; colours, links, media and URLs stay the same.</p></div>
+                    <ProfileLayoutGallery selected={previewLayout} current={layoutMode}
+                      onSelect={id => setLayoutDraft(id === layoutMode ? null : id)}
+                      disabled={isSaving || isUploadingBgImage || appearanceLoading} />
+                    <div className="flex flex-wrap gap-2 items-center">
+                      <Button type="button" disabled={!layoutDraft || isSaving || appearanceLoading || isUploadingBgImage || Object.keys(businessColorDraft).length > 0}
+                        onClick={() => layoutDraft && void handleLayoutMode(layoutDraft)}>{isSaving ? "Saving…" : "Publish layout"}</Button>
+                      <Button type="button" variant="outline" disabled={!layoutDraft || isSaving} onClick={() => setLayoutDraft(null)}>Discard preview</Button>
+                      {lastLayout && PROFILE_LAYOUTS.some(l => l.id === lastLayout) && <Button type="button" variant="ghost" disabled={isSaving}
+                        onClick={() => setLayoutDraft(lastLayout === layoutMode ? null : lastLayout)}>Undo last layout change</Button>}
                     </div>
-                  </div>
+                    {Object.keys(businessColorDraft).length > 0 && <p className="text-xs text-muted-foreground">Save your existing business colour edits before publishing a different layout.</p>}
+                    <div className="rounded-xl border border-border p-3 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h4 className="font-semibold">{layoutDraft ? "Unsaved layout preview" : "Saved layout preview"}</h4>
+                        <div className="flex gap-2" role="group" aria-label="Preview viewport">
+                          <Button type="button" size="sm" variant={!previewWide ? "default" : "outline"} aria-pressed={!previewWide} onClick={() => setPreviewWide(false)}>Mobile</Button>
+                          <Button type="button" size="sm" variant={previewWide ? "default" : "outline"} aria-pressed={previewWide} onClick={() => setPreviewWide(true)}>Desktop</Button>
+                        </div>
+                      </div>
+                      <p className="text-xs text-muted-foreground">A layout preview using your saved content. Open your saved public profile after publishing for the full interactive page.</p>
+                      <div className={previewWide ? "w-full" : "mx-auto w-full max-w-xs"}>
+                        {businessPreview || <ThemedProfilePreview username={username} fullName={fullName} bio={bio} avatarUrl={profile?.avatar_url || undefined}
+                          theme={selectedThemeData} links={previewLinks} socialLinks={profile?.social_links as any}
+                          layoutMode={previewLayout} pendingLayout={!!layoutDraft} wide={previewWide}
+                          customAppearance={{wallpaperType, backgroundGradient, backgroundColor, backgroundAnimation, backgroundImage, fontFamily, titleColor, bioColor, buttonStyle, buttonColor}} />}
+                      </div>
+                    </div>
+                  </section>
 
-                  {businessPreview && (
+                  {isBusinessLayout(layoutMode) && (
                     <section aria-labelledby="business-look-heading" className="space-y-4 rounded-xl border border-border p-4">
                       <div>
                         <h3 id="business-look-heading" className="font-semibold text-foreground">Business Profile appearance</h3>
@@ -1315,7 +1307,7 @@ const DashboardAppearance = () => {
                         </div>
                         <p className="text-xs text-muted-foreground">JPG, PNG, WebP or GIF. Up to 5 MB.</p>
                       </div>
-                      <div className="lg:hidden">{businessPreview}</div>
+
                     </section>
                   )}
 
@@ -1449,12 +1441,14 @@ const DashboardAppearance = () => {
 
             {/* Right: Live Preview */}
             <div className="hidden lg:block min-w-0">
-              {businessPreview || <ThemedProfilePreview
+              {activeCategory !== "features" && (businessPreview || <ThemedProfilePreview
                 username={username}
                 fullName={fullName}
                 bio={bio}
                 avatarUrl={profile?.avatar_url || undefined}
                 theme={selectedThemeData}
+                layoutMode={previewLayout}
+                pendingLayout={!!layoutDraft}
                 links={previewLinks}
                 socialLinks={profile?.social_links as any}
                 customAppearance={{
@@ -1469,7 +1463,7 @@ const DashboardAppearance = () => {
                   buttonStyle,
                   buttonColor,
                 }}
-              />}
+              />)}
             </div>
           </div>
         </div>

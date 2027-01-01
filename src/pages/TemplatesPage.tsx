@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Navbar } from "@/components/landing/Navbar";
 import { Footer } from "@/components/landing/Footer";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { ProfileLayoutGallery } from "@/components/profile/ProfileLayoutGallery";
 
 interface Template {
   id: string;
@@ -282,6 +283,13 @@ const TemplatesPage = () => {
           </div>
 
           <div className="text-center mb-8"><Button asChild variant="outline"><Link to="/dashboard/website">Explore the new website theme marketplace</Link></Button></div>
+          <section className="max-w-5xl mx-auto mb-12 rounded-2xl border bg-card p-4 sm:p-6" aria-labelledby="new-layouts-heading">
+            <h2 id="new-layouts-heading" className="text-2xl font-bold">Profile looks, not just colours</h2>
+            <p className="text-sm text-muted-foreground mt-2 mb-5">Fictional design samples. Choose and preview any of these layouts in Dashboard → Appearance → Features; publishing is always your choice.</p>
+            <ProfileLayoutGallery />
+            <Button asChild variant="outline" className="mt-5"><Link to="/dashboard/appearance">Open Appearance Studio</Link></Button>
+          </section>
+          <p className="text-sm text-center text-muted-foreground mb-5">Industry examples use sample content. Sample names, images and links are not imported into your profile.</p>
           {/* Category Filter */}
           <div className="flex flex-wrap justify-center gap-2 mb-12">
             {CATEGORIES.map((cat) => (

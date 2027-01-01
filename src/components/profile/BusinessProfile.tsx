@@ -14,6 +14,8 @@ interface BusinessProfileProps {
   dark?: boolean;
   light?: boolean;
   preview?: boolean;
+  previewWide?: boolean;
+  variant?: "studio" | "showcase";
   pageColor?: string;
   badgeColor?: string;
   accentColor?: string;
@@ -38,7 +40,7 @@ type Drag = { id: number; x: number; y: number; startScale: number; type: "move"
 const defaultWall = "/images/business-bridge-dusk.webp";
 
 export function BusinessProfile({
-  name, username, bio, avatarUrl, socials, links, featuredIds, dark, light, preview,
+  name, username, bio, avatarUrl, socials, links, featuredIds, dark, light, preview, previewWide, variant,
   pageColor, badgeColor, accentColor, backgroundImage, imageOnly, publicEmail, onVisit,
 }: BusinessProfileProps) {
   const { featured, groups } = organizeBusinessLinks(links, featuredIds);
@@ -111,7 +113,7 @@ export function BusinessProfile({
   const cord = `M 0 0 Q ${offset.x * .12} 67 ${offset.x} ${Math.max(108, 148 + offset.y)}`;
   const transform = `translate(${offset.x}px,${offset.y}px) rotate(${clamp(offset.x / 8, -15, 15)}deg) scale(${scale})`;
   return (
-    <div className="stl-business-profile" style={style} data-dark={dark || undefined} data-light={light || undefined} data-preview={preview || undefined} data-image-only={imageOnly || undefined}>
+    <div className="stl-business-profile" data-variant={variant} data-preview-wide={previewWide || undefined} style={style} data-dark={dark || undefined} data-light={light || undefined} data-preview={preview || undefined} data-image-only={imageOnly || undefined}>
       <div className="stl-business-wallpaper" aria-hidden="true" />
       <header className="stl-business-hero">
         {!preview && <h1 className="sr-only">{name}</h1>}

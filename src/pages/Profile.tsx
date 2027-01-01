@@ -1,5 +1,6 @@
 import { BusinessProfile } from "@/components/profile/BusinessProfile";
-import { BUSINESS_PROFILE_LAYOUT } from "@/lib/business-profile";
+import { businessLayoutVariant, isBusinessLayout, isScrollLayout, usesBentoLinks } from "@/lib/profile-layouts";
+import "@/components/profile/profile-layouts.css";
 import { isImageWallpaper, businessAppearance, businessPageIsDark, businessProfileSocials, businessPublicEmail } from "@/lib/business-profile-palette";
 import { collectSocialMedia } from "@/lib/social-media";
 import { SocialMediaGallery } from "@/components/profile/SocialMediaGallery";
@@ -640,10 +641,10 @@ const ProfilePage = ({ username }: { username?: string }) => {
 
   const usesCreatorTheme = viewerTheme === "original";
   const businessDarkWidgets = viewerTheme === "dark" || (usesCreatorTheme && businessPageIsDark(customAppearance.backgroundColor));
-  const currentTheme = layoutMode === BUSINESS_PROFILE_LAYOUT
+  const currentTheme = isBusinessLayout(layoutMode)
     ? businessDarkWidgets ? darkOverride : lightOverride
     : usesCreatorTheme ? creatorTheme : viewerTheme === "dark" ? darkOverride : lightOverride;
-  const lightChrome = viewerTheme === "light" || (layoutMode === BUSINESS_PROFILE_LAYOUT && viewerTheme === "original");
+  const lightChrome = viewerTheme === "light" || (isBusinessLayout(layoutMode) && viewerTheme === "original");
   const controlSurface = lightChrome ? "bg-slate-200 hover:bg-slate-300 text-slate-900" : "bg-slate-950/90 hover:bg-slate-800 text-white";
   const pageSurface = lightChrome ? "bg-slate-50 border-slate-200" : "bg-white/5 border-white/10";
 
@@ -683,7 +684,7 @@ const ProfilePage = ({ username }: { username?: string }) => {
 
   // Keyboard support
   useEffect(() => {
-    if (layoutMode === BUSINESS_PROFILE_LAYOUT) return;
+    if (isBusinessLayout(layoutMode) || isScrollLayout(layoutMode)) return;
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === "ArrowRight" || e.key === " ") goToPage("next");
       if (e.key === "ArrowLeft") goToPage("prev");
@@ -805,7 +806,7 @@ const ProfilePage = ({ username }: { username?: string }) => {
   };
 
   // Custom appearance helpers
-  const ca = layoutMode === BUSINESS_PROFILE_LAYOUT ? {} : usesCreatorTheme ? customAppearance : { fontFamily: customAppearance.fontFamily };
+  const ca = isBusinessLayout(layoutMode) ? {} : usesCreatorTheme ? customAppearance : { fontFamily: customAppearance.fontFamily };
   const hasCustomWallpaper = ca.wallpaperType && ca.wallpaperType !== "none";
   const isAnimated = ca.wallpaperType === "animated";
   const effectiveBackground = hasCustomWallpaper
@@ -855,6 +856,11 @@ const ProfilePage = ({ username }: { username?: string }) => {
     ? { color: ca.buttonColor }
     : {};
 
+  const scrollToSection = (index: number) => {
+    const section = document.getElementById(`profile-section-${index}`);
+    section?.focus({ preventScroll: true });
+    section?.scrollIntoView({ block: "start" });
+  };
   const renderPage = (pageIndex: number) => {
     // Page 0: Cover page (avatar + name + bio + socials)
     if (pageIndex === 0) {
@@ -983,6 +989,7 @@ const ProfilePage = ({ username }: { username?: string }) => {
             <button
               onClick={() => {
                 const shopIdx = 1 + Math.max(linkPages.length, 1);
+                if (isScrollLayout(layoutMode)) { scrollToSection(shopIdx); return; }
                 if (shopIdx !== currentPage && !isFlipping) {
                   setFlipDirection(shopIdx > currentPage ? "next" : "prev");
                   setIsFlipping(true);
@@ -1007,6 +1014,7 @@ const ProfilePage = ({ username }: { username?: string }) => {
               onClick={() => {
                 // Navigate to booking page
                 const bookingPageIndex = totalPages - 2 - (hasForms ? 1 : 0) - 1;
+                if (isScrollLayout(layoutMode)) { scrollToSection(bookingPageIndex); return; }
                 if (bookingPageIndex !== currentPage && !isFlipping) {
                   setFlipDirection(bookingPageIndex > currentPage ? "next" : "prev");
                   setIsFlipping(true);
@@ -1026,10 +1034,10 @@ const ProfilePage = ({ username }: { username?: string }) => {
           )}
           
           {/* Page turn hint */}
-          <div className={`mt-auto pt-4 ${currentTheme.textColor} ${usesCreatorTheme ? "opacity-40" : ""} text-xs flex items-center gap-1`}>
+          {!isScrollLayout(layoutMode) && <div className={`mt-auto pt-4 ${currentTheme.textColor} ${usesCreatorTheme ? "opacity-40" : ""} text-xs flex items-center gap-1`}>
             Swipe or tap arrow to flip
             <ChevronRight className="w-3 h-3" />
-          </div>
+          </div>}
         </div>
       );
     }
@@ -1154,7 +1162,7 @@ const ProfilePage = ({ username }: { username?: string }) => {
     if (pageIndex === totalPages - 2) {
       return (
         <div className="flex flex-col items-center justify-center h-full px-6 py-8">
-          <EmailCollector username={username || ""} creatorId={creatorId || undefined} textColor={currentTheme.textColor} isDark={layoutMode === BUSINESS_PROFILE_LAYOUT ? businessDarkWidgets : viewerTheme === "dark" || (usesCreatorTheme && !/text-(?:black|(?:gray|slate|zinc|neutral|stone)-[789])/.test(creatorTheme.textColor))} />
+          <EmailCollector username={username || ""} creatorId={creatorId || undefined} textColor={currentTheme.textColor} isDark={isBusinessLayout(layoutMode) ? businessDarkWidgets : viewerTheme === "dark" || (usesCreatorTheme && !/text-(?:black|(?:gray|slate|zinc|neutral|stone)-[789])/.test(creatorTheme.textColor))} />
         </div>
       );
     }
@@ -1239,7 +1247,7 @@ const ProfilePage = ({ username }: { username?: string }) => {
         </p>
         <div className="flex-1 flex flex-col gap-3 justify-center">
           {pageLinks.length > 0 ? (
-            layoutMode === "bento" ? (
+            usesBentoLinks(layoutMode) ? (
               /* ── Bento Grid Layout ── */
               <BentoGrid
                 links={pageLinks}
@@ -1296,7 +1304,7 @@ const ProfilePage = ({ username }: { username?: string }) => {
     );
   };
 
-  if (layoutMode === BUSINESS_PROFILE_LAYOUT) {
+  if (isBusinessLayout(layoutMode)) {
     const appearance = businessAppearance({
       background_color: customAppearance.backgroundColor,
       button_color: customAppearance.buttonColor,
@@ -1336,10 +1344,10 @@ const ProfilePage = ({ username }: { username?: string }) => {
             <button type="button" onClick={handleShare} aria-label="Share profile" className="grid size-11 place-items-center rounded-full border border-current/30"><Share2 size={17} aria-hidden="true" /></button>
           </div>
         </header>
-        <main className="mx-auto max-w-4xl pb-24">
+        <main className={`mx-auto pb-24 ${businessLayoutVariant(layoutMode) ? "max-w-6xl" : "max-w-4xl"}`}>
           <BusinessProfile name={profile?.full_name || username || "Business profile"} username={username || ""}
             bio={profile?.bio} avatarUrl={profile?.avatar_url} socials={businessProfileSocials(profile?.social_links, visibleLinks)} links={visibleLinks}
-            featuredIds={featuredLinkIds} dark={viewerTheme === "dark"} light={viewerTheme === "light"}
+            featuredIds={featuredLinkIds} dark={viewerTheme === "dark"} light={viewerTheme === "light"} variant={businessLayoutVariant(layoutMode)}
             {...appearance} publicEmail={businessPublicEmail(profile?.social_links?.business_contact_email)}
             onVisit={id => { void trackLinkClick(id); }} />
           {linksUnavailable && <p role="status" className="mt-4 text-sm">Links couldn’t load. <button type="button" className="underline" onClick={() => window.location.reload()}>Try again</button></p>}
@@ -1367,7 +1375,7 @@ const ProfilePage = ({ username }: { username?: string }) => {
   };
 
   return (
-    <div className={`min-h-screen ${effectiveBackground} ${animationClass} flex flex-col items-center justify-center py-8 px-4 ${spotifyTrackUrl ? "pb-24" : ""}`} style={bgInlineStyle}>
+    <div className={`min-h-screen ${effectiveBackground} ${animationClass} flex flex-col items-center ${isScrollLayout(layoutMode) ? "justify-start" : "justify-center"} py-8 px-4 ${spotifyTrackUrl ? "pb-24" : ""}`} style={bgInlineStyle}>
       {/* Top-left logo */}
       <Link to="/" className="fixed top-4 left-4 z-10 opacity-60 hover:opacity-100 transition-opacity">
         <Logo textClassName={`${currentTheme.textColor} text-sm`} />
@@ -1396,8 +1404,14 @@ const ProfilePage = ({ username }: { username?: string }) => {
         </button>
       </div>
 
-      {/* Flipbook container */}
-      <div
+      {/* Scroll layouts expose the same sections without requiring page turns. */}
+      {isScrollLayout(layoutMode) ? <main className="stl-scroll-profile" data-layout={layoutMode}>
+        {Array.from({ length: totalPages }, (_, index) => <section key={index} id={`profile-section-${index}`} tabIndex={-1}
+          aria-label={index === 0 ? "Profile introduction" : `Profile section ${index + 1}`}
+          data-cover={index === 0 || undefined} className={`stl-scroll-section rounded-2xl border ${pageSurface} backdrop-blur-xl`}>
+          {renderPage(index)}
+        </section>)}
+      </main> : <div
         className="relative w-full max-w-md"
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
@@ -1464,7 +1478,7 @@ const ProfilePage = ({ username }: { username?: string }) => {
             <ChevronRight className="w-5 h-5" />
           </button>
         </div>
-      </div>
+      </div>}
 
       {linksUnavailable && <p role="status" className={`mt-4 text-sm ${currentTheme.textColor}`}>
         Links couldn’t load. <button type="button" className="underline" onClick={() => window.location.reload()}>Try again</button>
