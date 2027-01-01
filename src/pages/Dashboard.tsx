@@ -1,3 +1,4 @@
+import { NewYearGreeting } from "@/components/NewYearGreeting";
 import { PlanUsage } from "@/components/dashboard/PlanUsage";
 import { trackFounderEvent } from "@/lib/track-founder-event";
 import { useState, useEffect } from "react";
@@ -171,6 +172,7 @@ const Dashboard = () => {
 
       <main className="lg:ml-64 px-4 sm:px-6 lg:px-8 pb-10 pt-24 lg:pt-8">
         <div className="max-w-6xl mx-auto">
+          <NewYearGreeting fullMessage />
           {/* Header */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
             <div className="min-w-0">

@@ -1,3 +1,4 @@
+import { NewYearGreeting } from "@/components/NewYearGreeting";
 import { useState, useEffect } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { User, Mail, Lock, Eye, EyeOff, ArrowLeft, Loader2 } from "lucide-react";
@@ -193,6 +194,7 @@ const Signup = () => {
           </Link>
         </div>
         <div className="liquid-glass glass-specular rounded-2xl shadow-2xl p-8 animate-scale-in">
+          <NewYearGreeting />
           <h1 className="text-3xl font-bold text-foreground mb-2">Create your account</h1>
           {selectedTemplate && (
             <div className={`mb-4 p-3 rounded-xl ${selectedTemplate.bg} flex items-center gap-3`}>
