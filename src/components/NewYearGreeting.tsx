@@ -31,11 +31,11 @@ export function NewYearGreeting({ fullMessage = false }: { fullMessage?: boolean
   };
 
   return (
-    <aside aria-label={fullMessage ? "Messages from the Share The Link team" : "New Year greeting"} className="relative mb-6 flex items-start gap-3 rounded-2xl border border-amber-300/30 bg-slate-950 px-4 py-4 text-white shadow-sm">
-      <span aria-hidden="true" className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-300/15 text-amber-200">
+    <aside aria-label={fullMessage ? "Messages from the Share The Link team" : "New Year greeting"} className="relative mb-6 flex items-start gap-3 rounded-2xl border border-amber-300/30 bg-slate-950 px-3 py-3 sm:px-4 sm:py-4 text-white shadow-sm">
+      <span aria-hidden="true" className="mt-0.5 hidden h-9 w-9 shrink-0 sm:flex items-center justify-center rounded-full bg-amber-300/15 text-amber-200">
         <Sparkles className="h-5 w-5" />
       </span>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 break-words">
         <p className="text-xs font-semibold uppercase tracking-widest text-amber-200">{fullMessage ? "Messages · From the founder" : "A new year together"}</p>
         <p className="mt-1 text-base font-semibold leading-snug">Happy New Year 2027!</p>
         {fullMessage ? (
