@@ -8,12 +8,17 @@ import { Logo } from "@/components/Logo";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { TEMPLATES } from "@/pages/TemplatesPage";
+import { themes } from "@/pages/DashboardAppearance";
+import { StarterPalettePreview } from "@/components/dashboard/StarterPalettePreview";
+import { SIGNUP_TEMPLATES, signupTemplateId, signupTemplateMetadata } from "@/lib/signup-template";
 
 const Signup = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const templateId = searchParams.get("template");
-  const selectedTemplate = templateId ? TEMPLATES.find((t) => t.id === templateId) : null;
+  const templateId = signupTemplateId(searchParams.get("template"));
+  const templateChoice = templateId ? SIGNUP_TEMPLATES[templateId] : null;
+  const starterTheme = templateChoice ? themes.find(t => t.id === templateChoice.themeId && !t.isPro) : undefined;
+  const selectedTemplate = templateId && starterTheme ? TEMPLATES.find((t) => t.id === templateId) : null;
   const { toast } = useToast();
   const { isLoaded, isSignedIn } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
@@ -72,6 +77,7 @@ const Signup = () => {
           data: {
             username: formData.username,
             full_name: formData.fullName,
+            ...signupTemplateMetadata(selectedTemplate?.id),
           },
         },
       });
@@ -102,7 +108,7 @@ const Signup = () => {
         if (selectedTemplate) {
           toast({
             title: "Account created!",
-            description: `Welcome! The "${selectedTemplate.name}" template will be applied.`,
+            description: `Review your "${selectedTemplate.name}" starter palette on the dashboard. Nothing has been applied yet.`,
           });
         } else {
           toast({ title: "Account created!", description: "Welcome to Share The Link!" });
@@ -172,6 +178,7 @@ const Signup = () => {
             <p className="text-muted-foreground mb-6">
               We've sent a confirmation link to <strong>{formData.email}</strong>. Click the link to activate your account.
             </p>
+            {selectedTemplate && <p className="text-sm text-muted-foreground mb-4">After you sign in, review the starter palette selected during registration. Nothing has been applied yet.</p>}
             <Link
               to="/login"
               className="flex items-center justify-center gap-2 text-muted-foreground hover:text-foreground transition-colors"
@@ -196,21 +203,12 @@ const Signup = () => {
         <div className="liquid-glass glass-specular rounded-2xl shadow-2xl p-8 animate-scale-in">
           <NewYearGreeting />
           <h1 className="text-3xl font-bold text-foreground mb-2">Create your account</h1>
-          {selectedTemplate && (
-            <div className={`mb-4 p-3 rounded-xl ${selectedTemplate.bg} flex items-center gap-3`}>
-              <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center">
-                <span className={`text-xs font-bold ${selectedTemplate.textColor}`}>
-                  {selectedTemplate.avatar}
-                </span>
-              </div>
-              <div>
-                <p className={`text-sm font-semibold ${selectedTemplate.textColor}`}>
-                  Using "{selectedTemplate.name}" template
-                </p>
-                <p className={`text-xs ${selectedTemplate.textColor} opacity-70`}>
-                  {selectedTemplate.description}
-                </p>
-              </div>
+          {selectedTemplate && starterTheme && (
+            <div className="mb-4 p-3 rounded-xl border space-y-2">
+              <p className="text-sm font-semibold">{selectedTemplate.name} template selected</p>
+              <p className="text-xs text-muted-foreground">{selectedTemplate.description}</p>
+              <StarterPalettePreview theme={starterTheme}/>
+              <p className="text-xs text-muted-foreground">Review the free {starterTheme.name} palette after sign-in. Example content, links and business features are not imported.</p>
             </div>
           )}
           <p className="text-muted-foreground mb-6">

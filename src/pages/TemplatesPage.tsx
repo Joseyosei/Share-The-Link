@@ -5,6 +5,10 @@ import { Button } from "@/components/ui/button";
 import { Navbar } from "@/components/landing/Navbar";
 import { Footer } from "@/components/landing/Footer";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { ProfileLayoutGallery } from "@/components/profile/ProfileLayoutGallery";
+import { BusinessProfile } from "@/components/profile/BusinessProfile";
+import { ThemedProfilePreview } from "@/components/dashboard/ThemedProfilePreview";
+import { isBusinessLayout, businessLayoutVariant, type ProfileLayoutId } from "@/lib/profile-layouts";
 
 interface Template {
   id: string;
@@ -254,7 +258,17 @@ function TemplateCard({ template, onPreview }: { template: Template; onPreview: 
   );
 }
 
+const SAMPLE_PERSONAL = ["Latest stories", "My portfolio", "Newsletter", "Say hello"].map((title,index)=>({id:"sample-"+index,title,url:"https://example.com",isActive:true}));
+const SAMPLE_BUSINESS = [
+  { id:"sample-1", title:"Design collection", url:"https://example.com", is_featured:true },
+  { id:"sample-2", title:"Selected projects", url:"https://example.com", is_featured:true },
+  { id:"sample-3", title:"Brand design", url:"https://example.com", link_group:"Services" },
+  { id:"sample-4", title:"Studio consultation", url:"https://example.com", link_group:"Services" },
+  { id:"sample-5", title:"Contact the studio", url:"https://example.com", link_group:"Connect" },
+];
 const TemplatesPage = () => {
+  const [sampleLayout,setSampleLayout] = useState<ProfileLayoutId>("editorial");
+  const [sampleWide,setSampleWide] = useState(false);
   const [activeCategory, setActiveCategory] = useState("All");
   const [previewTemplate, setPreviewTemplate] = useState<Template | null>(null);
 
@@ -281,7 +295,28 @@ const TemplatesPage = () => {
             </p>
           </div>
 
-          <div className="text-center mb-8"><Button asChild variant="outline"><Link to="/dashboard/website">Explore the new website theme marketplace</Link></Button></div>
+          <div className="text-center mb-8"><Button asChild variant="outline" className="h-auto max-w-full whitespace-normal py-2 text-center"><Link to="/dashboard/website">Explore the new website theme marketplace</Link></Button></div>
+          <section className="max-w-5xl mx-auto mb-12 rounded-2xl border bg-card p-4 sm:p-6" aria-labelledby="new-layouts-heading">
+            <h2 id="new-layouts-heading" className="text-2xl font-bold">Profile looks, not just colours</h2>
+            <p className="text-sm text-muted-foreground mt-2 mb-5">Fictional design samples. Choose and preview any of these layouts in Dashboard → Appearance → Features; publishing is always your choice.</p>
+            <ProfileLayoutGallery selected={sampleLayout} onSelect={setSampleLayout}/>
+            <section className="mt-6 rounded-xl border p-3 sm:p-5 space-y-3" aria-label="Fictional profile layout preview">
+              <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">Try a layout</h3><div role="group" aria-label="Sample viewport" className="flex gap-2">
+                <Button size="sm" variant={!sampleWide ? "default" : "outline"} aria-pressed={!sampleWide} onClick={()=>setSampleWide(false)}>Mobile</Button>
+                <Button size="sm" variant={sampleWide ? "default" : "outline"} aria-pressed={sampleWide} onClick={()=>setSampleWide(true)}>Desktop</Button>
+              </div></div>
+              <p className="text-xs text-muted-foreground">Fictional content. Nothing is saved or published. Business badge drag and resize are interactive for this preview.</p>
+              <div className={sampleWide?"w-full max-w-3xl mx-auto":"w-full max-w-xs mx-auto"}>
+              {isBusinessLayout(sampleLayout) ? <BusinessProfile key={sampleLayout} preview previewWide={sampleWide} variant={businessLayoutVariant(sampleLayout)}
+                name="Fable Studio" username="fictional-studio" bio="Independent design studio. Thoughtful identities and digital experiences." links={SAMPLE_BUSINESS}
+                pageColor="#ece9e1" badgeColor="#263d37" accentColor="#426353" />
+                : <ThemedProfilePreview key={sampleLayout} sample wide={sampleWide} layoutMode={sampleLayout} username="fictional-creator" fullName="Maya Stone"
+                bio="Stories, ideas and things I make." links={SAMPLE_PERSONAL} customAppearance={{wallpaperType:"none",backgroundColor:"#f5f1e7",titleColor:"#23382b",bioColor:"#2b4739",buttonColor:"#375d4b",buttonStyle:"rounded"}} />}
+              </div>
+            </section>
+            <Button asChild variant="outline" className="mt-5"><Link to="/dashboard/appearance">Open Appearance Studio</Link></Button>
+          </section>
+          <p className="text-sm text-center text-muted-foreground mb-5">Industry examples use sample content. Sample names, images and links are not imported into your profile.</p>
           {/* Category Filter */}
           <div className="flex flex-wrap justify-center gap-2 mb-12">
             {CATEGORIES.map((cat) => (
@@ -309,7 +344,7 @@ const TemplatesPage = () => {
           {/* CTA */}
           <div className="text-center mt-16">
             <p className="text-muted-foreground mb-4">
-              {"Can't"} find what you need? Our AI Builder creates a custom page in seconds.
+              {"Can't"} find what you need? Start with a free page and choose your own look in Appearance Studio.
             </p>
             <Button asChild size="lg" className="rounded-full bg-foreground text-background hover:bg-foreground/90 px-8 font-semibold">
               <Link to="/signup">
