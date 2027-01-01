@@ -22,6 +22,37 @@ export function businessDestination(value?: string | null): URL | null {
   }
 }
 
+// Avatar images are not link destinations. The settings uploader historically
+// stores raster files as data URLs. Accept only bounded base64 raster images.
+const MAX_INLINE_AVATAR_BYTES = 10 * 1024 * 1024;
+export function businessAvatarSource(value?: string | null): string | null {
+  if (typeof value !== "string" || !value) return null;
+  if (!/^data:/i.test(value)) return businessDestination(value)?.href || null;
+  // A bounded check before scanning the base64 payload.
+  if (value.length > Math.ceil(MAX_INLINE_AVATAR_BYTES / 3) * 4 + 64) return null;
+  const prefix = /^data:image\/(jpeg|png|gif|webp);base64,/i.exec(value);
+  if (!prefix) return null;
+  const body = value.slice(prefix[0].length);
+  if (!body || body.length % 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(body)) return null;
+  const padding = body.endsWith("==") ? 2 : body.endsWith("=") ? 1 : 0;
+  if (body.length * 3 / 4 - padding > MAX_INLINE_AVATAR_BYTES) return null;
+  // Check only the first few decoded bytes, not the full photograph. Browser
+  // image decoding still handles corrupted/truncated files via onError.
+  try {
+    const header = atob(body.slice(0, 16));
+    const kind = prefix[1].toLowerCase();
+    const signatures: Record<string, boolean> = {
+      jpeg: header.startsWith("\xff\xd8\xff"),
+      png: header.startsWith("\x89PNG\r\n\x1a\n"),
+      gif: header.startsWith("GIF87a") || header.startsWith("GIF89a"),
+      webp: header.startsWith("RIFF") && header.slice(8, 12) === "WEBP",
+    };
+    return signatures[kind] ? value : null;
+  } catch {
+    return null;
+  }
+}
+
 export function organizeBusinessLinks(
   links: readonly BusinessProfileLink[],
   featuredIds: readonly string[] = [],

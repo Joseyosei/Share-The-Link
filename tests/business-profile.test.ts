@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { businessDestination, businessSocials, organizeBusinessLinks } from "../src/lib/business-profile";
+import { businessAvatarSource, businessDestination, businessSocials, organizeBusinessLinks } from "../src/lib/business-profile";
 
 const now = Date.parse("2026-12-06T12:00:00Z");
 const link = (id: string, fields = {}) => ({ id, title: id, url: "https://example.com/book?src=profile#start", ...fields });
@@ -36,5 +36,26 @@ describe("Business Profile", () => {
     expect(businessDestination("data:image/svg+xml,test")).toBeNull();
     expect(businessSocials({ linkedin: "https://www.linkedin.com/in/demo", website: "example.com", twitter: "javascript:alert(1)" }))
       .toEqual([{ label: "LinkedIn", href: "https://www.linkedin.com/in/demo" }, { label: "Website", href: "https://example.com/" }]);
+  });
+});
+
+describe("Business avatar image sources", () => {
+  const raster = (mime: string, bytes: number[]) => "data:image/" + mime + ";base64," + btoa(String.fromCharCode(...bytes));
+  // Synthetic one-pixel PNG, not creator data.
+  const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9ZQlQAAAAASUVORK5CYII=";
+  const jpeg = raster("jpeg", [255, 216, 255, 224, 0, 16, 74, 70, 73, 70, 0, 1]);
+  it("preserves legacy raster uploads and hosted URLs while leaving link validation unchanged", () => {
+    for (const src of [png, jpeg, raster("gif", [71,73,70,56,57,97,1,0,1,0]), raster("webp", [82,73,70,70,4,0,0,0,87,69,66,80])]) {
+      expect(businessAvatarSource(src)).toBe(src);
+      expect(businessDestination(src)).toBeNull();
+    }
+    expect(businessAvatarSource("https://example.com/avatar.jpg")).toBe("https://example.com/avatar.jpg");
+    expect(businessAvatarSource("http://example.com/avatar.jpg")).toBe("http://example.com/avatar.jpg");
+  });
+  it("rejects active content, invalid signatures, malformed base64 and excessive payloads", () => {
+    for (const src of [null, "", "javascript:alert(1)", "https://user:pass@example.com/avatar", "data:image/svg+xml;base64,PHN2Zz4=", "data:text/html;base64,PGgxPg==", "data:image/jpeg;base64,PGgxPg==", "data:image/png;base64,!!!=", "data:image/png;base64,Y", "data:image/png;base64,", "data:image/png," + "abc", "data:image/jpeg;base64," + "A".repeat(14_000_000)]) {
+      expect(businessAvatarSource(src)).toBeNull();
+    }
+    expect(businessDestination("data:image/jpeg;base64,/9j/")).toBeNull();
   });
 });
