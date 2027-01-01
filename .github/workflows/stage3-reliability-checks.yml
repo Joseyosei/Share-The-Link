@@ -1,0 +1,61 @@
+name: Stage 3 reliability checks
+on:
+  pull_request:
+    paths:
+      - 'src/components/BookingWidget.tsx'
+      - 'src/components/profile/TipJar.tsx'
+      - 'src/pages/DashboardAutoReply.tsx'
+      - 'src/pages/DashboardTeam.tsx'
+      - 'src/pages/DashboardBookings.tsx'
+      - 'src/pages/DashboardTipJar.tsx'
+      - 'src/lib/booking-reliability.ts'
+      - 'src/lib/auto-reply-draft.ts'
+      - 'api/send-team-invite.ts'
+      - 'supabase/functions/send-booking-email/index.ts'
+      - 'supabase/migrations/20270101015200_free_booking_request_preview.sql'
+      - 'tests/stage3-reliability.test.ts'
+      - 'tests/sql/free-booking*'
+      - '.github/workflows/stage3-reliability-checks.yml'
+permissions:
+  contents: read
+jobs:
+  application:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec vitest run tests/stage3-reliability.test.ts tests/social-media.test.ts tests/social-content.test.ts
+      - run: pnpm build
+  database:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: test-fixture-only
+          POSTGRES_DB: stl_reliability_fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: test-fixture-only
+      PGDATABASE: stl_reliability_fixture
+    steps:
+      - uses: actions/checkout@v4
+      - run: psql -X -v ON_ERROR_STOP=1 -f tests/sql/free-booking-request-fixtures.sql
+      - run: bash tests/sql/free-booking-concurrency.sh

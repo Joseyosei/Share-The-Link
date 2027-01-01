@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { buildAutoReplyDraft, requireSavedDraft } from "@/lib/auto-reply-draft";
 import { MessageSquare, Plus, Trash2, Edit2, ToggleLeft, ToggleRight, Save, ArrowLeft, Search, Zap } from "lucide-react";
 import { InstagramIcon } from "@/components/icons/InstagramIcon";
 import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
@@ -40,14 +41,12 @@ const MATCH_TYPES = [
   { value: "starts_with", label: "Starts With" },
 ];
 
-// In-memory storage fallback
-let inMemoryRules: AutoReplyRule[] = [];
-
 const DashboardAutoReply = () => {
   const { toast } = useToast();
   const [rules, setRules] = useState<AutoReplyRule[]>([]);
   const [loading, setLoading] = useState(true);
-  const [dbAvailable, setDbAvailable] = useState(true);
+  const [dbAvailable, setDbAvailable] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [editingRule, setEditingRule] = useState<AutoReplyRule | null>(null);
   const [activePlatform, setActivePlatform] = useState<"all" | "instagram" | "whatsapp" | "tiktok">("all");
@@ -60,13 +59,14 @@ const DashboardAutoReply = () => {
   const [formIncludeLink, setFormIncludeLink] = useState(false);
   const [formLinkUrl, setFormLinkUrl] = useState("");
   const [formMatchType, setFormMatchType] = useState<"exact" | "contains" | "starts_with">("contains");
-  const [formActive, setFormActive] = useState(true);
 
   const fetchRules = useCallback(async () => {
     setLoading(true);
+    setDbAvailable(false);
+    setRules([]);
     try {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
+      if (!user) throw Error("Not signed in");
 
       const { data, error } = await supabase
         .from("auto_reply_rules" as any)
@@ -74,17 +74,13 @@ const DashboardAutoReply = () => {
         .eq("user_id", user.id)
         .order("created_at", { ascending: false });
 
-      if (error) {
-        setDbAvailable(false);
-        setRules(inMemoryRules);
-        return;
-      }
+      if (error) throw error;
 
       setDbAvailable(true);
       setRules((data as AutoReplyRule[]) || []);
     } catch {
       setDbAvailable(false);
-      setRules(inMemoryRules);
+      setRules([]);
     } finally {
       setLoading(false);
     }
@@ -101,7 +97,6 @@ const DashboardAutoReply = () => {
     setFormIncludeLink(false);
     setFormLinkUrl("");
     setFormMatchType("contains");
-    setFormActive(true);
     setEditingRule(null);
   };
 
@@ -118,95 +113,48 @@ const DashboardAutoReply = () => {
     setFormIncludeLink(rule.include_link);
     setFormLinkUrl(rule.link_url || "");
     setFormMatchType(rule.match_type);
-    setFormActive(rule.is_active);
     setShowModal(true);
   };
 
   const handleSave = async () => {
-    if (!formKeyword.trim() || !formReply.trim()) {
-      toast({ title: "Missing fields", description: "Keyword and reply message are required.", variant: "destructive" });
-      return;
-    }
-
+    if (!dbAvailable || saving) return;
+    setSaving(true);
     try {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error("Not authenticated");
-
-      const ruleData = {
-        user_id: user.id,
-        platform: formPlatform,
-        trigger_keyword: formKeyword.trim().toLowerCase(),
-        reply_message: formReply.trim(),
-        include_link: formIncludeLink,
-        link_url: formIncludeLink ? formLinkUrl.trim() || null : null,
-        is_active: formActive,
-        match_type: formMatchType,
-      };
-
-      if (editingRule) {
-        if (dbAvailable) {
-          await supabase
-            .from("auto_reply_rules" as any)
-            .update(ruleData as any)
-            .eq("id", editingRule.id);
-        } else {
-          const idx = inMemoryRules.findIndex(r => r.id === editingRule.id);
-          if (idx >= 0) inMemoryRules[idx] = { ...inMemoryRules[idx], ...ruleData };
-        }
-        toast({ title: "Rule updated", description: "Auto-reply rule has been updated." });
-      } else {
-        if (dbAvailable) {
-          const { error } = await supabase
-            .from("auto_reply_rules" as any)
-            .insert(ruleData as any);
-          if (error) {
-            inMemoryRules.push({ ...ruleData, id: crypto.randomUUID(), created_at: new Date().toISOString() } as AutoReplyRule);
-          }
-        } else {
-          inMemoryRules.push({ ...ruleData, id: crypto.randomUUID(), created_at: new Date().toISOString() } as AutoReplyRule);
-        }
-        toast({ title: "Rule created", description: "Auto-reply rule has been created." });
-      }
-
+      if (!user) throw Error("Not authenticated");
+      const ruleData = buildAutoReplyDraft(user.id, {
+        platform: formPlatform, keyword: formKeyword, reply: formReply,
+        includeLink: formIncludeLink, linkUrl: formLinkUrl, matchType: formMatchType,
+      });
+      const result = editingRule
+        ? await supabase.from("auto_reply_rules" as any).update(ruleData as any).eq("id", editingRule.id).eq("user_id", user.id).select("id").maybeSingle()
+        : await supabase.from("auto_reply_rules" as any).insert(ruleData as any).select("id").single();
+      requireSavedDraft(result);
       setShowModal(false);
       resetForm();
-      fetchRules();
+      await fetchRules();
+      toast({ title: "Draft saved", description: "No automatic reply has been activated." });
     } catch (err) {
-      toast({ title: "Error", description: err instanceof Error ? err.message : "Failed to save rule.", variant: "destructive" });
-    }
-  };
-
-  const handleToggle = async (id: string, currentState: boolean) => {
-    try {
-      if (dbAvailable) {
-        await supabase
-          .from("auto_reply_rules" as any)
-          .update({ is_active: !currentState } as any)
-          .eq("id", id);
-      } else {
-        const idx = inMemoryRules.findIndex(r => r.id === id);
-        if (idx >= 0) inMemoryRules[idx] = { ...inMemoryRules[idx], is_active: !currentState };
-      }
-      fetchRules();
-    } catch {
-      toast({ title: "Error", description: "Failed to toggle rule.", variant: "destructive" });
+      toast({ title: "Unable to save draft", description: err instanceof Error ? err.message : "Try again.", variant: "destructive" });
+    } finally {
+      setSaving(false);
     }
   };
 
   const handleDelete = async (id: string) => {
+    if (!dbAvailable || saving) return;
+    setSaving(true);
     try {
-      if (dbAvailable) {
-        await supabase
-          .from("auto_reply_rules" as any)
-          .delete()
-          .eq("id", id);
-      } else {
-        inMemoryRules = inMemoryRules.filter(r => r.id !== id);
-      }
-      fetchRules();
-      toast({ title: "Deleted", description: "Auto-reply rule removed." });
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw Error("Not authenticated");
+      const result = await supabase.from("auto_reply_rules" as any).delete().eq("id", id).eq("user_id", user.id).select("id").maybeSingle();
+      requireSavedDraft(result);
+      await fetchRules();
+      toast({ title: "Draft removed" });
     } catch {
-      toast({ title: "Error", description: "Failed to delete rule.", variant: "destructive" });
+      toast({ title: "Unable to delete draft", variant: "destructive" });
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -217,7 +165,7 @@ const DashboardAutoReply = () => {
   });
 
   const getPlatformData = (key: string) => PLATFORMS.find(p => p.key === key);
-  const activeCount = rules.filter(r => r.is_active).length;
+
 
   return (
     <div className="min-h-screen bg-muted liquid-glass-muted">
@@ -240,13 +188,13 @@ const DashboardAutoReply = () => {
                   Auto-Reply
                 </h1>
                 <p className="text-muted-foreground text-sm sm:text-base">
-                  Automatically reply to comments & messages with your links
+                  Prepare reply drafts for supported social platforms
                 </p>
               </div>
             </div>
-            <Button onClick={openCreateModal} className="gradient-button text-primary-foreground hover:opacity-90 flex-shrink-0 self-start sm:self-auto">
+            <Button onClick={openCreateModal} disabled={!dbAvailable || saving} className="gradient-button text-primary-foreground hover:opacity-90 flex-shrink-0 self-start sm:self-auto">
               <Plus className="w-4 h-4 mr-2" />
-              New Rule
+              New Draft
             </Button>
           </div>
 
@@ -256,29 +204,28 @@ const DashboardAutoReply = () => {
               <div className="flex items-start gap-3">
                 <Zap className="w-5 h-5 text-primary shrink-0 mt-0.5" />
                 <div>
-                  <h3 className="font-semibold text-sm mb-1">How Auto-Reply Works</h3>
+                  <h3 className="font-semibold text-sm mb-1">Auto-reply is in preview</h3>
                   <p className="text-xs text-muted-foreground leading-relaxed">
-                    When someone comments a keyword on your post or sends you a DM with a trigger word,
-                    Share The Link automatically sends them a reply with your custom message and link.
-                    Perfect for "comment LINK to get the recipe" style engagement.
+                    Automatic delivery is not available. You can save draft trigger keywords and replies when draft storage is configured. Saving a draft does not send messages or grant platform permissions.
                   </p>
                 </div>
               </div>
             </CardContent>
           </Card>
 
+          {!loading && !dbAvailable && <div role="alert" className="rounded-xl border border-destructive/30 p-4 mb-6">Draft storage is unavailable. No draft has been saved or loaded. <Button variant="outline" onClick={fetchRules} size="sm">Retry</Button></div>}
           {/* Stats */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
             <Card>
               <CardContent className="p-3 sm:p-4 text-center">
                 <p className="text-2xl font-bold">{rules.length}</p>
-                <p className="text-xs text-muted-foreground">Total Rules</p>
+                <p className="text-xs text-muted-foreground">Saved drafts</p>
               </CardContent>
             </Card>
             <Card>
               <CardContent className="p-3 sm:p-4 text-center">
-                <p className="text-2xl font-bold text-green-600">{activeCount}</p>
-                <p className="text-xs text-muted-foreground">Active</p>
+                <p className="text-2xl font-bold text-green-600">0</p>
+                <p className="text-xs text-muted-foreground">Automations enabled</p>
               </CardContent>
             </Card>
             <Card>
@@ -336,7 +283,7 @@ const DashboardAutoReply = () => {
                 const platform = getPlatformData(rule.platform);
                 const Icon = platform?.icon || MessageSquare;
                 return (
-                  <Card key={rule.id} className={`transition-all ${!rule.is_active ? "opacity-60" : ""}`}>
+                  <Card key={rule.id} className="transition-all">
                     <CardContent className="p-3 sm:p-4">
                       <div className="flex items-start gap-3">
                         <div className={`w-10 h-10 rounded-xl ${platform?.color || "bg-muted"} text-white flex items-center justify-center shrink-0`}>
@@ -359,14 +306,11 @@ const DashboardAutoReply = () => {
                           )}
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
-                          <Switch
-                            checked={rule.is_active}
-                            onCheckedChange={() => handleToggle(rule.id, rule.is_active)}
-                          />
-                          <button onClick={() => openEditModal(rule)} className="p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">
+                          <Badge variant="secondary">Draft</Badge>
+                          <button aria-label="Edit draft" disabled={saving} onClick={() => openEditModal(rule)} className="p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">
                             <Edit2 className="w-4 h-4" />
                           </button>
-                          <button onClick={() => handleDelete(rule.id)} className="p-2 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors">
+                          <button aria-label="Delete draft" disabled={saving} onClick={() => handleDelete(rule.id)} className="p-2 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors">
                             <Trash2 className="w-4 h-4" />
                           </button>
                         </div>
@@ -380,13 +324,13 @@ const DashboardAutoReply = () => {
             <Card className="border-dashed">
               <CardContent className="py-16 text-center">
                 <MessageSquare className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-                <h3 className="font-semibold text-lg mb-2">No auto-reply rules yet</h3>
+                <h3 className="font-semibold text-lg mb-2">No saved auto-reply drafts</h3>
                 <p className="text-muted-foreground mb-6 max-w-md mx-auto">
-                  Create your first auto-reply rule to automatically respond to comments and DMs with your links.
+                  Prepare a reply draft. Automatic sending is unavailable.
                 </p>
                 <Button onClick={openCreateModal} className="gradient-button text-primary-foreground">
                   <Plus className="w-4 h-4 mr-2" />
-                  Create First Rule
+                  Create First Draft
                 </Button>
               </CardContent>
             </Card>
@@ -410,13 +354,13 @@ const DashboardAutoReply = () => {
                   return (
                     <button
                       key={i}
+                      disabled={!dbAvailable || saving}
                       onClick={() => {
                         setFormPlatform(template.platform);
                         setFormKeyword(template.keyword);
                         setFormReply(template.reply);
                         setFormMatchType("contains");
-                        setFormActive(true);
-                        setFormIncludeLink(true);
+                                            setFormIncludeLink(true);
                         setEditingRule(null);
                         setShowModal(true);
                       }}
@@ -444,7 +388,7 @@ const DashboardAutoReply = () => {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <MessageSquare className="w-5 h-5 text-primary" />
-              {editingRule ? "Edit Rule" : "New Auto-Reply Rule"}
+              {editingRule ? "Edit Draft" : "New Auto-Reply Draft"}
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
@@ -482,7 +426,7 @@ const DashboardAutoReply = () => {
                 className="mt-1"
               />
               <p className="text-xs text-muted-foreground mt-1">
-                When someone comments or messages this word, they'll get an auto-reply.
+                Save the trigger word for a future automation.
               </p>
             </div>
 
@@ -535,20 +479,15 @@ const DashboardAutoReply = () => {
               />
             )}
 
-            {/* Active Toggle */}
-            <div className="flex items-center justify-between">
-              <label className="text-sm font-medium">Active</label>
-              <Switch checked={formActive} onCheckedChange={setFormActive} />
-            </div>
 
             {/* Actions */}
             <div className="flex gap-3 pt-2">
               <Button variant="outline" onClick={() => { setShowModal(false); resetForm(); }} className="flex-1">
                 Cancel
               </Button>
-              <Button onClick={handleSave} className="flex-1 gradient-button text-white">
+              <Button onClick={handleSave} disabled={!dbAvailable || saving} className="flex-1 gradient-button text-white">
                 <Save className="w-4 h-4 mr-2" />
-                {editingRule ? "Update Rule" : "Create Rule"}
+                {saving ? "Saving…" : "Save Draft"}
               </Button>
             </div>
           </div>

@@ -26,26 +26,20 @@ interface Integration {
 const integrations: Integration[] = [
   {
     name: "Stripe",
-    description: "Accept payments and sell digital products seamlessly.",
+    description: "Manage Share The Link subscription billing with Stripe.",
     longDescription:
-      "Connect your Stripe account to accept payments directly from your profile. Sell digital products, accept tips from your audience, and manage subscriptions, all with automatic fee calculation and real-time payment notifications.",
+      "Stripe is used for Share The Link plan billing. Creator digital checkout, native tips, paid booking checkout and payouts are not verified for public launch.",
     category: "Payments",
     icon: CreditCard,
     iconBg: "bg-blue-500/10 text-blue-600 dark:text-blue-400",
     status: "available",
     features: [
-      "Accept one-time and recurring payments",
-      "Sell digital products from your profile",
-      "Collect tips and donations from fans",
-      "Automatic GBP fee calculation (2.9% + 20p)",
-      "Real-time payment notifications",
-      "Stripe Customer Portal for subscribers",
+      "Manage eligible Share The Link subscriptions",
+      "Native creator payments are not available for public launch",
     ],
     setupSteps: [
       "Go to Dashboard > Settings > Billing & Subscription",
-      "Your Stripe account is already connected via Share The Link",
-      "Add products in My Shop to start selling",
-      "Enable tips on your Live Streaming page",
+      "Review your current subscription billing settings",
     ],
   },
   {
@@ -91,7 +85,7 @@ const integrations: Integration[] = [
     name: "Mailchimp",
     description: "Collect email subscribers directly from your profile.",
     longDescription:
-      "Add an email signup form to your profile that sends subscribers straight to your Mailchimp audience. Build your mailing list automatically whenever someone visits your page.",
+      "Add an email signup form to your profile that sends subscribers straight to your Mailchimp audience. Collect subscriptions only when a visitor chooses to sign up; automatic Mailchimp sync is not available.",
     category: "Email Marketing",
     icon: Mail,
     iconBg: "bg-yellow-500/10 text-yellow-600 dark:text-yellow-400",
@@ -105,9 +99,9 @@ const integrations: Integration[] = [
   },
   {
     name: "YouTube",
-    description: "Embed your latest videos automatically.",
+    description: "Share selected YouTube video links; automatic feeds are in preview.",
     longDescription:
-      "Connect your YouTube channel to automatically display your latest videos on your profile. When you upload a new video, your profile updates within minutes. Great for driving views from your audience.",
+      "Manually published public YouTube links can show an embedded player when the provider permits it. Automatic channel import requires provider connection and is not generally available.",
     category: "Video",
     icon: Play,
     iconBg: "bg-red-500/10 text-red-600 dark:text-red-400",
@@ -123,7 +117,7 @@ const integrations: Integration[] = [
     name: "Spotify",
     description: "Share your music and podcast episodes.",
     longDescription:
-      "Showcase your Spotify tracks, albums, and podcast episodes directly on your profile with embedded players. Visitors can preview your content and follow you on Spotify without leaving your page.",
+      "Showcase your Spotify tracks, albums, and podcast episodes directly on your profile with embedded players. Manually selected public Spotify items can request an embedded player. Full playback depends on Spotify, the item and the visitor session.",
     category: "Music",
     icon: Music,
     iconBg: "bg-green-500/10 text-green-600 dark:text-green-400",
@@ -139,7 +133,7 @@ const integrations: Integration[] = [
     name: "TikTok",
     description: "Display your latest TikTok content.",
     longDescription:
-      "Connect your TikTok account to showcase your latest videos on your profile. Viewers can watch your content directly and follow you on TikTok. Perfect for cross-platform growth.",
+      "Manually published public TikTok post links can request an embedded player; automatic import requires a verified provider connection.",
     category: "Social",
     icon: Film,
     iconBg: "bg-pink-500/10 text-pink-600 dark:text-pink-400",
@@ -155,7 +149,7 @@ const integrations: Integration[] = [
     name: "Instagram",
     description: "Show your Instagram feed on your profile.",
     longDescription:
-      "Display your latest Instagram posts in a beautiful grid on your profile. Keep your audience engaged with your latest photos and reels without them needing to leave your page.",
+      "Manually published public Instagram post links can request an embed with a link to the original. Automatic importing requires a verified provider connection.",
     category: "Social",
     icon: Camera,
     iconBg: "bg-purple-500/10 text-purple-600 dark:text-purple-400",
