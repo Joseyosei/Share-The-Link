@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { TipJarTestPanel,showTipTestPanel } from "@/components/dashboard/TipJarTestPanel";
 import { Heart, DollarSign, Settings, TrendingUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -145,6 +146,7 @@ const DashboardTipJar = () => {
             </Button>
           </div>
 
+          {showTipTestPanel() && <TipJarTestPanel />}
           {configError && <p role="alert" className="text-sm text-destructive mb-4">Tip configuration could not be loaded. Saving is disabled until it can be loaded.</p>}
           <div className="grid lg:grid-cols-2 gap-8">
             {/* Settings */}

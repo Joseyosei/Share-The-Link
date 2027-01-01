@@ -1,0 +1,60 @@
+name: Tip Jar sandbox checks
+on:
+  pull_request:
+    paths:
+      - 'api/_lib/tip-test.ts'
+      - 'api/connect-store.ts'
+      - 'api/webhooks/stripe.ts'
+      - 'src/lib/tip-test-contract.ts'
+      - 'src/components/dashboard/TipJarTestPanel.tsx'
+      - 'src/pages/DashboardTipJar.tsx'
+      - 'tests/tip-test.test.ts'
+      - 'tests/sql/tip-test*'
+      - 'docs/sql/*tip-jar-test-preview.sql'
+      - '.github/workflows/tip-test-checks.yml'
+permissions:
+  contents: read
+jobs:
+  handlers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec vitest run tests/tip-test.test.ts tests/stage3-reliability.test.ts tests/subscription-handler-smoke.test.ts tests/commerce.test.ts
+      - run: pnpm build
+  fixture:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: test-fixture-only
+          POSTGRES_DB: stl_tip_fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: test-fixture-only
+      PGDATABASE: stl_tip_fixture
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: psql -X -v ON_ERROR_STOP=1 -f tests/sql/tip-test-fixtures.sql
