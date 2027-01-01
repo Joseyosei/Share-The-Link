@@ -34,7 +34,7 @@ export const marketingPages: Record<string, Page> = {
   },
   "/about": { title: "About | Share The Link", description: "Learn why Share The Link helps creators and entrepreneurs share their work with one simple link." },
   "/blog": { title: "Blog | Share The Link", description: "Read tips, insights, and updates from Share The Link on building your online presence." },
-  "/careers": { title: "Careers | Share The Link", description: "Explore careers at Share The Link and learn about the team building tools for creators." },
+  "/careers": { title: "Careers | Share The Link", heading: "No open positions", description: "Share The Link is not hiring at the moment and is not accepting new job applications." },
   "/changelog": { title: "Changelog | Share The Link", description: "See what is new in Share The Link, including feature updates and improvements." },
   "/contact": { title: "Contact | Share The Link", description: "Find ways to contact Share The Link if you have a question or need help." },
   "/docs": { title: "Documentation | Share The Link", description: "Find guides for getting started and using Share The Link." },
