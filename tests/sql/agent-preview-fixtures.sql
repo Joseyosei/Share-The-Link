@@ -19,10 +19,25 @@ do $$ begin
  exception when unique_violation then null;
  end;
 end $$;
+do $ begin
+ begin
+ insert into public.agent_runs(workflow,audience,user_id,trigger,mode,request_id,status)
+ values ('stream-janitor','admin','00000000-0000-4000-8000-000000000001','manual','live','00000000-0000-4000-8000-000000000022','running');
+ raise exception 'live run accepted';
+ exception when check_violation then null;
+ end;
+end $;
 update public.agent_runs set status='succeeded',summary='Synthetic preview',finished_at=now()
 where id='00000000-0000-4000-8000-000000000011' and status='running' and mode='preview';
 insert into public.agent_actions(id,run_id,action,target_id,status)
 values ('00000000-0000-4000-8000-000000000031','00000000-0000-4000-8000-000000000011','fixture_only','synthetic','pending');
+do $ begin
+ begin
+ update public.agent_actions set status='executed' where id='00000000-0000-4000-8000-000000000031';
+ raise exception 'executable action accepted';
+ exception when check_violation then null;
+ end;
+end $;
 update public.agent_actions set status='rejected',decided_by='00000000-0000-4000-8000-000000000001',decided_at=now()
 where id='00000000-0000-4000-8000-000000000031' and status='pending';
 do $$ declare n int; begin
