@@ -6,6 +6,7 @@ import { Navbar } from "@/components/landing/Navbar";
 import { Footer } from "@/components/landing/Footer";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { ProfileLayoutGallery } from "@/components/profile/ProfileLayoutGallery";
+import { SampleCardLayoutEditor } from "@/components/profile/ProfileCardLayoutEditor";
 import { BusinessProfile } from "@/components/profile/BusinessProfile";
 import { ThemedProfilePreview } from "@/components/dashboard/ThemedProfilePreview";
 import { isBusinessLayout, businessLayoutVariant, type ProfileLayoutId } from "@/lib/profile-layouts";
@@ -314,6 +315,7 @@ const TemplatesPage = () => {
                 bio="Stories, ideas and things I make." links={SAMPLE_PERSONAL} customAppearance={{wallpaperType:"none",backgroundColor:"#f5f1e7",titleColor:"#23382b",bioColor:"#2b4739",buttonColor:"#375d4b",buttonStyle:"rounded"}} />}
               </div>
             </section>
+            <details className="mt-5 border rounded-xl p-3"><summary className="font-semibold cursor-pointer">Try card drag, resize and undo (sample only)</summary><div className="mt-3"><SampleCardLayoutEditor /></div></details>
             <Button asChild variant="outline" className="mt-5"><Link to="/dashboard/appearance">Open Appearance Studio</Link></Button>
           </section>
           <p className="text-sm text-center text-muted-foreground mb-5">Industry examples use sample content. Sample names, images and links are not imported into your profile.</p>

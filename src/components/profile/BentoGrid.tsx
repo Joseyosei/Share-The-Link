@@ -1,4 +1,5 @@
 import { ExternalLink } from "lucide-react";
+import { bentoPlacement, type CardPlacement } from "@/lib/profile-card-layout";
 
 interface BentoLink {
   id: string;
@@ -12,6 +13,7 @@ interface BentoLink {
 
 interface BentoGridProps {
   links: BentoLink[];
+  placements?: readonly CardPlacement[];
   onLinkClick: (id: string, url: string) => void;
   btnClass: string;
   btnInlineStyle: React.CSSProperties;
@@ -38,6 +40,7 @@ const animationClassMap: Record<string, string> = {
 
 export const BentoGrid = ({
   links,
+  placements,
   onLinkClick,
   btnClass,
   btnInlineStyle,
@@ -51,9 +54,10 @@ export const BentoGrid = ({
   return (
     <div className="stl-bento-grid w-full">
       {links.map((link) => {
-        const size = link.bento_size || "1x1";
+        const configured = placements?.find(card=>card.id===link.id);
+        const size = configured ? bentoPlacement(configured.size) : link.bento_size || "1x1";
         const sizeClass =
-          size === "2x1"
+          size === "2x2" && configured ? "stl-bento-2x2" : size === "2x1"
             ? "stl-bento-2x1"
             : size === "1x2"
               ? "stl-bento-1x2"
@@ -66,7 +70,7 @@ export const BentoGrid = ({
         const animClass = animationClassMap[effectiveAnim] || "";
 
         const thumb = link.thumbnail_url || getYouTubeThumb(link.url);
-        const isTall = size === "1x2";
+        const isTall = size === "1x2" || (size === "2x2" && !!configured);
 
         return (
           <button
