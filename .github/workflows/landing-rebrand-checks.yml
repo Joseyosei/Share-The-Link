@@ -1,0 +1,28 @@
+name: Landing rebrand checks
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/components/landing/Hero.tsx'
+      - 'src/components/landing/Features.tsx'
+      - 'src/components/NewYearGreeting.tsx'
+      - 'tests/landing-rebrand.test.ts'
+      - '.github/workflows/landing-rebrand-checks.yml'
+permissions:
+  contents: read
+jobs:
+  landing:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec vitest run tests/landing-rebrand.test.ts

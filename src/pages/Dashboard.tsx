@@ -5,6 +5,9 @@ import { useState, useEffect } from "react";
 import { Link2, MousePointerClick, ToggleRight, Plus, Radio, Wand2, Store, Copy, Palette, BarChart3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CreatorOnboarding } from "@/components/dashboard/CreatorOnboarding";
+import { SignupTemplateReview } from "@/components/dashboard/SignupTemplateReview";
+import { pendingSignupTemplate } from "@/lib/signup-template";
+import { useAuth } from "@/contexts/AuthContext";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Sidebar } from "@/components/dashboard/Sidebar";
@@ -36,7 +39,9 @@ const Dashboard = () => {
     deleteLink, 
     toggleLink 
   } = useLinks();
-  const { settings: appearanceSettings } = useAppearanceSettings();
+  const { settings: appearanceSettings, loading: appearanceLoading, error: appearanceError, refetch: refetchAppearance } = useAppearanceSettings();
+  const { user } = useAuth();
+  const pendingTemplate = pendingSignupTemplate(user?.user_metadata);
   const { subscription, loading: subscriptionLoading } = useSubscription();
   
   // Look up the user's selected theme
@@ -230,6 +235,7 @@ const Dashboard = () => {
                 />
               </div>
 
+              {!loading && profile && user?.id === profile.user_id && pendingTemplate && !appearanceLoading && !appearanceError && !appearanceSettings && <SignupTemplateReview key={"signup-template:"+profile.user_id+":"+pendingTemplate} userId={profile.user_id} templateId={pendingTemplate} onApplied={palette=>{toast({title:"Starter palette applied",description:palette+" is now saved on your profile."});void refetchAppearance();}} onExisting={()=>{toast({title:"Existing appearance kept",description:"No appearance settings were changed."});void refetchAppearance();}}/>}
               {!loading && profile && <CreatorOnboarding key={"onboarding:"+profile.user_id} userId={profile.user_id} profileReady={Boolean(profile.full_name?.trim() && profile.avatar_url?.trim())} hasPage={Boolean(profilePath)} activeLinks={stats.activeLinks} totalLinks={stats.totalLinks} isFree={!subscriptionLoading && !subscription.subscribed && !subscription.complimentary} onAdd={()=>setIsAddModalOpen(true)} onCopy={copyProfile}/>}
               {!loading && profile && <PlanUsage key={"usage:"+profile.user_id}/>}
               <section aria-label="Creator workspace" className="space-y-3">

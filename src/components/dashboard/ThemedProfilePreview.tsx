@@ -7,6 +7,7 @@ import { YouTubeIcon } from "@/components/icons/YouTubeIcon";
 import { TikTokIcon } from "@/components/icons/TikTokIcon";
 import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import type { Theme } from "@/pages/DashboardAppearance";
+import "@/components/profile/profile-layouts.css";
 
 interface PreviewLink {
   id: string;
@@ -49,6 +50,10 @@ interface ThemedProfilePreviewProps {
   links?: PreviewLink[];
   socialLinks?: SocialLinks;
   customAppearance?: CustomAppearance;
+  layoutMode?: string;
+  pendingLayout?: boolean;
+  wide?: boolean;
+  sample?: boolean;
 }
 
 const socialIcons = [
@@ -72,6 +77,10 @@ export const ThemedProfilePreview = ({
   links,
   socialLinks,
   customAppearance,
+  layoutMode,
+  pendingLayout,
+  wide = false,
+  sample = false,
 }: ThemedProfilePreviewProps) => {
   const [animateIn, setAnimateIn] = useState(false);
 
@@ -178,28 +187,28 @@ export const ThemedProfilePreview = ({
   return (
     <div>
       <div className="flex items-center justify-between mb-4">
-        <h3 className="text-lg font-semibold text-foreground">Live Preview</h3>
-        <a
+        <h3 className="text-lg font-semibold text-foreground">{sample ? "Fictional profile preview" : pendingLayout ? "Unsaved layout preview" : "Live Preview"}</h3>
+        {!sample && <a
           href={`/${username || "preview"}`}
           target="_blank"
           rel="noopener noreferrer"
           className="text-xs text-primary hover:underline font-medium"
         >
-          View Profile
-        </a>
+          View saved profile
+        </a>}
       </div>
 
-      <div className="relative mx-auto" style={{ width: "280px" }}>
+      <div className="relative mx-auto" style={{ width: wide ? "100%" : "min(280px, 100%)" }}>
         {/* Phone Frame */}
-        <div className="absolute inset-0 bg-foreground rounded-[3rem] -z-10 scale-[1.02]" />
-        <div className="bg-background rounded-[2.5rem] overflow-hidden border-4 border-foreground">
+        {!wide && <div className="absolute inset-0 bg-foreground rounded-[3rem] -z-10 scale-[1.02]" />}
+        <div className={wide ? "bg-background rounded-xl overflow-hidden border" : "bg-background rounded-[2.5rem] overflow-hidden border-4 border-foreground"}>
           {/* Phone Notch */}
-          <div className="h-8 bg-foreground flex justify-center items-end pb-1">
+          {!wide && <div className="h-8 bg-foreground flex justify-center items-end pb-1">
             <div className="w-20 h-5 bg-background rounded-b-xl" />
-          </div>
+          </div>}
 
           {/* Profile Content */}
-          <div className={`min-h-[480px] ${effectiveBackground} ${animationClass} overflow-y-auto`} style={{ maxHeight: "520px", ...bgStyle }}>
+          <div data-layout={layoutMode} data-wide={wide || undefined} className={`stl-personal-preview min-h-[480px] ${effectiveBackground} ${animationClass} overflow-y-auto`} style={{ maxHeight: "520px", ...bgStyle }}>
             {/* Share button */}
             <div className="flex justify-end px-4 pt-3">
               <div className={`w-8 h-8 rounded-full flex items-center justify-center bg-white/10 backdrop-blur-sm ${activeTheme.textColor}`}>
@@ -208,7 +217,7 @@ export const ThemedProfilePreview = ({
             </div>
 
             {/* Avatar with entrance animation */}
-            <div className="flex flex-col items-center px-5 pb-2">
+            <div className="stl-preview-identity flex flex-col items-center px-5 pb-2">
               <div
                 className={`w-20 h-20 rounded-full mb-3 flex items-center justify-center border-[3px] shadow-lg overflow-hidden bg-white/20 border-white/30 transition-all duration-500 ${
                   animateIn ? "opacity-100 scale-100" : "opacity-0 scale-75"
@@ -281,7 +290,7 @@ export const ThemedProfilePreview = ({
             </div>
 
             {/* Links with staggered entrance */}
-            <div className="space-y-2 px-5 py-3">
+            <div className="stl-preview-link-list space-y-2 px-5 py-3">
               {activeLinks ? (
                 activeLinks.length > 0 ? (
                   activeLinks.map((link, index) => (
