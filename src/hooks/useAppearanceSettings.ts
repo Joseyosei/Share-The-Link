@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 
@@ -10,62 +10,74 @@ export const useAppearanceSettings = () => {
   const [error, setError] = useState<string | null>(null);
   const activeAccount = useRef<string | null | undefined>();
 
+  const readGeneration = useRef(0);
+
+  const readSettings = useCallback(async (userId: string) => {
+    const generation = ++readGeneration.current;
+    setLoading(true);
+    setError(null);
+    try {
+      const { data, error } = await supabase.from("appearance_settings")
+        .select("*").eq("user_id", userId).maybeSingle();
+      if (activeAccount.current !== userId || generation !== readGeneration.current) return;
+      if (error) {
+        console.error("Error fetching appearance settings:", error);
+        setError(error.message);
+      } else {
+        setSettings(data);
+      }
+    } catch (err) {
+      if (activeAccount.current === userId && generation === readGeneration.current) {
+        console.error("Unexpected error:", err);
+        setError("Failed to fetch appearance settings");
+      }
+    } finally {
+      if (activeAccount.current === userId && generation === readGeneration.current) setLoading(false);
+    }
+  }, []);
+
+  // Explicit refresh also supports the independent starter-template onboarding flow.
+  const refetch = useCallback(async () => {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session || activeAccount.current !== session.user.id) return;
+    await readSettings(session.user.id);
+  }, [readSettings]);
+
   // Re-fetch for a changed authenticated identity and ignore stale responses.
   useEffect(() => {
     let mounted = true;
-    let activeUserId: string | null | undefined;
-    let request = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const changeUser = (userId: string | null) => {
-      if (!mounted || userId === activeUserId) return;
-      activeUserId = userId;
+      if (!mounted || userId === activeAccount.current) return;
       activeAccount.current = userId;
-      const generation = ++request;
+      ++readGeneration.current;
       if (timer) clearTimeout(timer);
       setSettings(null);
       setError(null);
       setLoading(!!userId);
       if (!userId) return;
       // Do not await another Supabase request inside onAuthStateChange.
-      timer = setTimeout(async () => {
-        try {
-          const { data, error } = await supabase.from("appearance_settings")
-            .select("*").eq("user_id", userId).maybeSingle();
-          if (!mounted || generation !== request) return;
-          if (error) {
-            console.error("Error fetching appearance settings:", error);
-            setError(error.message);
-          } else {
-            setSettings(data);
-          }
-        } catch (err) {
-          if (mounted && generation === request) {
-            console.error("Unexpected error:", err);
-            setError("Failed to fetch appearance settings");
-          }
-        } finally {
-          if (mounted && generation === request) setLoading(false);
-        }
-      }, 0);
+      timer = setTimeout(() => { void readSettings(userId); }, 0);
     };
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       changeUser(session?.user?.id ?? null);
     });
     void supabase.auth.getSession().then(({ data: { session } }) => {
-      if (activeUserId === undefined) changeUser(session?.user?.id ?? null);
+      if (activeAccount.current === undefined) changeUser(session?.user?.id ?? null);
     }).catch(() => {
-      if (mounted && activeUserId === undefined) {
+      if (mounted && activeAccount.current === undefined) {
         setError("Failed to fetch appearance settings");
         setLoading(false);
       }
     });
     return () => {
       mounted = false;
-      ++request;
+      activeAccount.current = undefined;
+      ++readGeneration.current;
       if (timer) clearTimeout(timer);
       subscription.unsubscribe();
     };
-  }, []);
+  }, [readSettings]);
 
   const updateSettings = async (updates: Partial<AppearanceSettings>, expectedUserId?: string) => {
     try {
@@ -76,7 +88,12 @@ export const useAppearanceSettings = () => {
       if (expectedUserId && session.user.id !== expectedUserId) throw new Error("Account changed; review the layout again.");
 
       const acceptSettings = (data: AppearanceSettings) => {
-        if (activeAccount.current === session.user.id) setSettings(data);
+        if (activeAccount.current === session.user.id) {
+          ++readGeneration.current;
+          setSettings(data);
+          setLoading(false);
+          setError(null);
+        }
         return data;
       };
 
@@ -160,5 +177,5 @@ export const useAppearanceSettings = () => {
     }
   };
 
-  return { settings, loading, error, updateSettings };
+  return { settings, loading, error, updateSettings, refetch };
 };

@@ -53,6 +53,7 @@ interface ThemedProfilePreviewProps {
   layoutMode?: string;
   pendingLayout?: boolean;
   wide?: boolean;
+  sample?: boolean;
 }
 
 const socialIcons = [
@@ -79,6 +80,7 @@ export const ThemedProfilePreview = ({
   layoutMode,
   pendingLayout,
   wide = false,
+  sample = false,
 }: ThemedProfilePreviewProps) => {
   const [animateIn, setAnimateIn] = useState(false);
 
@@ -185,15 +187,15 @@ export const ThemedProfilePreview = ({
   return (
     <div>
       <div className="flex items-center justify-between mb-4">
-        <h3 className="text-lg font-semibold text-foreground">{pendingLayout ? "Unsaved layout preview" : "Live Preview"}</h3>
-        <a
+        <h3 className="text-lg font-semibold text-foreground">{sample ? "Fictional profile preview" : pendingLayout ? "Unsaved layout preview" : "Live Preview"}</h3>
+        {!sample && <a
           href={`/${username || "preview"}`}
           target="_blank"
           rel="noopener noreferrer"
           className="text-xs text-primary hover:underline font-medium"
         >
           View saved profile
-        </a>
+        </a>}
       </div>
 
       <div className="relative mx-auto" style={{ width: wide ? "100%" : "min(280px, 100%)" }}>

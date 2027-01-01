@@ -4,7 +4,7 @@ Dashboard → Appearance → Features. The seven-layout gallery separates person
 
 All seven layout choices are available regardless of current plan. Selecting a preview, discarding it or changing preview viewport does not persist anything. Publish layout saves only the existing appearance_settings.layout_mode column and confirms the returned value. Undo last layout change stages the previously saved value for an explicit publish; this history is session-local and clears on identity change. Appearance loads ignore prior-account responses, and publish verifies the expected signed-in user. Switching back to a legacy layout does not change colours, fonts, wallpapers, links, products or other settings. Unknown layout values keep the legacy list renderer. No schema migration or plan/access changes. Storefront Studio remains a separate /site/:username product.
 
-Desktop / mobile preview is a responsive visual preview of saved content, not a fully interactive public-profile simulation; the full public route is the acceptance entry point. The public /templates gallery includes non-clickable fictional layout specimens; its existing industry templates and signup flow remain unchanged.
+Desktop / mobile preview is a responsive visual preview of saved content, not a fully interactive public-profile simulation; the full public route is the acceptance entry point. The public /templates gallery includes fictional layout specimens with an interactive sample-only mobile/desktop preview (no account writes and no live link destinations); its existing industry templates and signup flow remain unchanged.
 
 ## Release gate
 - Build and tests on exact PR commit.
