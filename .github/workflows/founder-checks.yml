@@ -19,5 +19,28 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec vitest run tests/founder-metrics.test.ts tests/creator-onboarding.test.ts tests/commerce.test.ts tests/plan-policy.test.ts tests/storefront-studio.test.ts tests/social-media.test.ts tests/social-content.test.ts tests/creator-ai.test.ts tests/local-ai.test.ts tests/production-release.test.ts tests/subscription-repair.test.ts tests/subscription-handler-smoke.test.ts
+      - run: pnpm exec vitest run tests/founder-metrics.test.ts tests/founder-website-traffic.test.ts tests/creator-onboarding.test.ts tests/commerce.test.ts tests/plan-policy.test.ts tests/storefront-studio.test.ts tests/social-media.test.ts tests/social-content.test.ts tests/creator-ai.test.ts tests/local-ai.test.ts tests/production-release.test.ts tests/subscription-repair.test.ts tests/subscription-handler-smoke.test.ts
       - run: pnpm build
+  website-traffic-sql:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: fixture-only
+          POSTGRES_DB: founder_fixture
+        options: >-
+          --health-cmd "pg_isready -U postgres -d founder_fixture"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify schema and aggregate permissions in disposable PostgreSQL
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          cat tests/sql/founder-website-traffic-setup.sql docs/sql/founder-website-traffic.sql tests/sql/founder-website-traffic-assertions.sql | docker exec -i "$PG_CONTAINER" psql -v ON_ERROR_STOP=1 -U postgres -d founder_fixture
+          docker exec -i "$PG_CONTAINER" psql -v ON_ERROR_STOP=1 -U postgres -d founder_fixture < docs/sql/founder-website-traffic-rollback.sql
+          docker exec "$PG_CONTAINER" psql -v ON_ERROR_STOP=1 -U postgres -d founder_fixture -c "select count(*) from public.admin_users;"

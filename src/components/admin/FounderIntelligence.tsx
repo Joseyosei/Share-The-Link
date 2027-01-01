@@ -2,11 +2,14 @@ import { useEffect,useState } from "react";
 import { Card,CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { authFetch } from "@/lib/auth-fetch";
+import { WebsiteTrafficCard } from "./WebsiteTrafficCard";
+import type { WebsiteTrafficSnapshot } from "@/lib/founder-website-traffic";
 import { percent } from "@/lib/founder-metrics";
 import { ResponsiveContainer,BarChart,Bar,XAxis,YAxis,Tooltip } from "recharts";
 
 interface Snapshot {
  registered:number;newUsers:number;recentSignIns:number;dashboardUsers:number;profileComplete:number;activated:number;productSellers:number;pricingUsers:number;checkoutUsers:number;paidUsers:number;trialUsers:number;pastDueUsers:number;checkoutSessions:number;completedSessions:number;unconfirmedSessions:number;segments:Record<string,number>;dailySignups:{date:string;count:number}[];trackingSince:string|null;generatedAt:string;days:number;
+ websiteTraffic?: WebsiteTrafficSnapshot | null;
  onboarding?:null|{started:number;goalSelected:number;everActivated:number;copied:number;goals:Record<string,number>};
  revenue:null|{mrrByCurrency:Record<string,number>;arrByCurrency:Record<string,number>;activeSubscriptions:number};
 }
@@ -29,6 +32,7 @@ export function FounderIntelligence(){
   {loading&&<p role="status">Loading real analytics…</p>}
   {error&&<p role="alert" className="text-destructive">{error}</p>}
   {data&&<>
+   <WebsiteTrafficCard data={data.websiteTraffic ?? null} days={data.days} generatedAt={data.generatedAt} />
    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{metrics.map(([label,value])=><Card key={label}><CardContent className="p-5"><p className="text-sm text-muted-foreground">{label}</p><p className="text-2xl font-bold mt-2">{value}</p></CardContent></Card>)}</div>
    <p className="text-xs text-muted-foreground">Account and activation totals are lifetime snapshots; new accounts and sign-ins use the selected window. Revenue is active subscription list price, excludes trials, discounts, tax, refunds and processing fees; not cash collected. {data.revenue?"Stripe active subscriptions: "+data.revenue.activeSubscriptions+".": "Stripe data unavailable."}</p>
    <Card><CardContent className="p-5"><h3 className="font-semibold mb-4">Daily registrations (UTC)</h3><div className="h-64"><ResponsiveContainer width="100%" height="100%"><BarChart data={data.dailySignups}><XAxis dataKey="date" tickFormatter={s=>s.slice(5)} minTickGap={24}/><YAxis allowDecimals={false}/><Tooltip/><Bar dataKey="count" name="Registrations" fill="#6366f1" radius={[4,4,0,0]}/></BarChart></ResponsiveContainer></div></CardContent></Card>

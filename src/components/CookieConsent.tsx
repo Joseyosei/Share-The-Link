@@ -1,34 +1,63 @@
 import { useState, useEffect } from "react";
+import { useLocation } from "react-router-dom";
 import { Cookie, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-const COOKIE_CONSENT_KEY = "stl-cookie-consent";
+import { WebsiteTrafficTracker } from "./WebsiteTrafficTracker";
+import { isTrafficPage, readTrafficConsent, writeTrafficConsent, TRAFFIC_CONSENT_EVENT, TRAFFIC_CONSENT_KEY, type TrafficConsent } from "@/lib/founder-website-traffic";
+
+// New analytics purpose requires a fresh, specific choice, even if the previous
+// general cookie banner was accepted. The original preference remains intact.
+export function changeWebsiteAnalyticsConsent(consent: Exclude<TrafficConsent, null>) {
+  try {
+    const saved = writeTrafficConsent(window.localStorage, consent);
+    window.dispatchEvent(new Event(TRAFFIC_CONSENT_EVENT));
+    return saved;
+  } catch { return false; }
+}
 
 export const CookieConsent = () => {
   const [visible, setVisible] = useState(false);
+  const [choiceError, setChoiceError] = useState(false);
+  const { pathname } = useLocation();
 
   useEffect(() => {
-    const consent = localStorage.getItem(COOKIE_CONSENT_KEY);
-    if (!consent) {
-      const timer = setTimeout(() => setVisible(true), 1500);
-      return () => clearTimeout(timer);
-    }
-  }, []);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const update = () => {
+      clearTimeout(timer);
+      try {
+        if (!isTrafficPage(pathname)) { setVisible(false); return; }
+        if (!readTrafficConsent(window.localStorage)) timer = setTimeout(() => setVisible(true), 1500);
+        else setVisible(false);
+      } catch { setVisible(false); }
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === TRAFFIC_CONSENT_KEY || event.key === null) update();
+    };
+    update();
+    window.addEventListener(TRAFFIC_CONSENT_EVENT, update);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener(TRAFFIC_CONSENT_EVENT, update);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, [pathname]);
 
   const handleAccept = () => {
-    localStorage.setItem(COOKIE_CONSENT_KEY, "accepted");
-    setVisible(false);
+    const saved = changeWebsiteAnalyticsConsent("accepted");
+    setChoiceError(!saved);
+    setVisible(!saved);
   };
 
   const handleReject = () => {
-    localStorage.setItem(COOKIE_CONSENT_KEY, "rejected");
-    setVisible(false);
+    const saved = changeWebsiteAnalyticsConsent("rejected");
+    setChoiceError(!saved);
+    setVisible(!saved);
   };
 
-  if (!visible) return null;
-
   return (
-    <div className="fixed bottom-4 left-4 right-4 z-[9999] flex justify-center pointer-events-none">
+    <><WebsiteTrafficTracker />{visible && <div className="fixed bottom-4 left-4 right-4 z-[9999] flex justify-center pointer-events-none">
       <div
         className="pointer-events-auto w-full max-w-lg rounded-2xl border border-white/20 p-5 shadow-2xl animate-in slide-in-from-bottom-5 duration-500"
         style={{
@@ -43,7 +72,7 @@ export const CookieConsent = () => {
           </div>
           <div className="flex-1 min-w-0">
             <div className="flex items-center justify-between mb-1">
-              <h3 className="text-sm font-semibold text-white">We use cookies</h3>
+              <h3 className="text-sm font-semibold text-white">Optional website analytics</h3>
               <button
                 onClick={handleReject}
                 className="text-white/40 hover:text-white/70 transition-colors"
@@ -53,16 +82,16 @@ export const CookieConsent = () => {
               </button>
             </div>
             <p className="text-xs text-white/60 leading-relaxed mb-4">
-              We use cookies to improve your experience, analyze site traffic, and personalize content.
-              By clicking "Accept", you consent to our use of cookies.
+              Help us understand visits to our public website. If you accept, we store a random browser identifier for up to 90 days and collect page views and coarse traffic categories. This is optional; you can change your choice in the Privacy Policy.
             </p>
-            <div className="flex items-center gap-2">
+            {choiceError && <p className="text-xs text-amber-200 mb-3" role="alert">Your browser could not save this choice. Analytics requires explicit saved acceptance. Check your browser storage settings or change the preference in the Privacy Policy.</p>}
+            <div className="flex items-center gap-2 flex-wrap">
               <Button
                 onClick={handleAccept}
                 size="sm"
                 className="rounded-lg bg-gradient-to-r from-violet-500 to-fuchsia-500 text-white text-xs px-4 hover:opacity-90 border-0"
               >
-                Accept
+                Accept analytics
               </Button>
               <Button
                 onClick={handleReject}
@@ -70,12 +99,12 @@ export const CookieConsent = () => {
                 variant="ghost"
                 className="rounded-lg text-white/60 hover:text-white hover:bg-white/10 text-xs px-4"
               >
-                Reject
+                Reject analytics
               </Button>
             </div>
           </div>
         </div>
       </div>
-    </div>
+    </div>}</>
   );
 };

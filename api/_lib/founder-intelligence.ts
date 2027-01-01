@@ -6,6 +6,8 @@ import { handleCors } from "./cors.js";
 import { isRateLimited, tooManyRequests } from "./rate-limit.js";
 import { recordFounderEvent } from "./founder-events.js";
 import { calculateRecurringRevenue } from "../../src/lib/founder-metrics.js";
+import { parseTrafficSnapshot } from "../../src/lib/founder-website-traffic.js";
+import { websiteTrafficEnabled } from "./founder-website-traffic.js";
 import { PRICING_PLANS } from "../../src/lib/stripe-products.js";
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -31,6 +33,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (error){if(["PGRST202","PGRST205","42P01"].includes(error.code))return res.status(503).json({error:"Founder reporting is not configured yet. Apply the database migrations."});throw error;}
     const onboardingResult = await db.rpc("founder_onboarding_snapshot",{p_admin:auth.userId});
     const onboarding = onboardingResult.error ? null : onboardingResult.data;
+    // Traffic failure or disabled collection must not hide other founder metrics.
+    let websiteTraffic = null;
+    if (websiteTrafficEnabled()) {
+      try {
+        const result = await db.rpc("founder_website_traffic_snapshot", { p_admin: auth.userId, p_days: days });
+        if (!result.error) websiteTraffic = parseTrafficSnapshot(result.data);
+      } catch { /* unavailable; no invented zero */ }
+    }
     let revenue = null;
     try {
       if (!process.env.STRIPE_SECRET_KEY) throw new Error("Stripe not configured");
@@ -49,7 +59,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
       revenue = {...calculateRecurringRevenue(items),activeSubscriptions:count};
     } catch (err) { console.error("Founder revenue unavailable",err); }
-    return res.status(200).json({...data,onboarding,revenue,generatedAt:new Date().toISOString(),days});
+    return res.status(200).json({...data,onboarding,revenue,websiteTraffic,generatedAt:new Date().toISOString(),days});
   } catch (err) {
     console.error("Founder intelligence unavailable",err);
     return res.status(503).json({error:"Analytics unavailable. Check database migration and server configuration."});
