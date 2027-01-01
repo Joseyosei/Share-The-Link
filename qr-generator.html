@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+    <title>Free QR Code Generator for Links | Share The Link</title>
+    <meta name="description" content="Turn a workshop, booking or website link into a free QR code. Download a PNG or SVG instantly. No account or uploads required." />
+    <link rel="canonical" href="https://sharethelink.app/tools/qr-code-generator" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Share The Link" />
+    <meta property="og:title" content="Free QR Code Generator for Links | Share The Link" />
+    <meta property="og:description" content="Turn a workshop, booking or website link into a free QR code. Download a PNG or SVG with no signup." />
+    <meta property="og:url" content="https://sharethelink.app/tools/qr-code-generator" />
+    <meta property="og:image" content="https://sharethelink.app/share-the-link-logo.jpg" />
+    <link rel="icon" href="/images/share-the-link-tab-v1.svg" type="image/svg+xml" />
+    <meta name="theme-color" content="#f9f7fc" />
+    <link rel="stylesheet" href="/src/tools/qr-generator.css" />
+    <script type="module" src="/src/tools/qr-generator.ts"></script>
+  </head>
+  <body>
+    <header class="site-header shell">
+      <a href="/" class="brand"><img src="/images/share-the-link-tab-v1.svg" alt="" width="38" height="38">Share The Link</a>
+      <span class="header-label">Free creator tool</span>
+    </header>
+    <main class="shell">
+      <section class="intro" aria-labelledby="page-title">
+        <span class="eyebrow">Made for the moment you share it</span>
+        <h1 id="page-title">Free QR code generator</h1>
+        <p>Turn a workshop, booking or website link into a QR code people can scan from a poster, a slide or a handout.</p>
+      </section>
+      <section class="tool" aria-label="Generate a QR code">
+        <div class="tool-input">
+          <h2>Turn a link into a scan</h2>
+          <p>Paste a link you’d like people to open.</p>
+          <form id="qr-form" autocomplete="off" novalidate>
+            <label for="destination">Destination link</label>
+            <input id="destination" type="text" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="2048" placeholder="https://example.com/workshop" aria-describedby="link-hint input-error" required disabled>
+            <p id="link-hint" class="hint">Use a public website, event or booking URL.</p>
+            <p id="input-error" class="error" role="alert" hidden></p>
+            <button type="submit" class="button primary" disabled id="generate">Generate QR code</button>
+          </form>
+          <p class="privacy"><span aria-hidden="true">✓</span> No account. Your link is processed in this browser.</p>
+          <noscript><p>Enable JavaScript to generate and download a QR code.</p></noscript>
+        </div>
+        <div class="tool-preview">
+          <div class="preview-heading"><h2>QR preview</h2><span class="badge" id="preview-badge">Example</span></div>
+          <div class="qr-paper" id="qr-preview" aria-label="QR code preview">
+            <span id="preview-placeholder">Your QR code goes here</span>
+          </div>
+          <p class="encoded" id="encoded" hidden></p>
+          <div class="download-actions">
+            <button type="button" id="download-png" class="button secondary" disabled>Download PNG</button>
+            <button type="button" id="download-svg" class="button secondary" disabled>Download SVG</button>
+          </div>
+          <p class="hint preview-hint" id="download-hint">PNG for slides. SVG for print.</p>
+          <p class="sr-only" role="status" id="qr-status" aria-live="polite"></p>
+        </div>
+      </section>
+      <section class="next-step" aria-labelledby="next-heading">
+        <div><span class="eyebrow">Give your QR code a home</span><h2 id="next-heading">One page for your next workshop.</h2>
+        <p>Put your booking link, resources and best posts together on a free bio page. Use that page as your QR destination so you can update what people find without reprinting the code.</p></div>
+        <a class="button primary" href="/signup">Create your free bio page <span aria-hidden="true">↗</span></a>
+      </section>
+      <section class="help" aria-labelledby="help-heading">
+        <h2 id="help-heading">Good to know</h2>
+        <details><summary>Does a QR code expire?</summary><p>No. It contains the destination link directly, so it keeps working as long as that link does.</p></details>
+        <details><summary>Can I change the destination later?</summary><p>Not inside a printed QR code. Use a page you control as the destination, then update the links on that page whenever you need to.</p></details>
+        <details><summary>Which format should I download?</summary><p>Use PNG for presentations and social posts. Use SVG for printing or when the code needs to scale. Test a scan at the size you’ll actually use.</p></details>
+      </section>
+    </main>
+    <footer class="site-footer shell"><a href="/">Share The Link</a><a href="/privacy">Privacy</a></footer>
+  </body>
+</html>

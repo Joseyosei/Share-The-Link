@@ -13,6 +13,7 @@ const footerLinks = {
     { name: "Pricing", href: "/pricing" },
     { name: "Integrations", href: "/integrations" },
     { name: "Changelog", href: "/changelog" },
+    { name: "Free QR code generator", href: "/tools/qr-code-generator", standalone: true },
   ],
   Company: [
     { name: "About", href: "/about" },
@@ -91,12 +92,15 @@ export const Footer = () => {
               <ul className="space-y-3">
                 {links.map((link) => (
                   <li key={link.name}>
-                    <Link
-                      to={link.href}
-                      className="text-white/60 hover:text-white transition-colors text-sm"
-                    >
-                      {link.name}
-                    </Link>
+                    {"standalone" in link ? (
+                      <a href={link.href} className="text-white/60 hover:text-white transition-colors text-sm">
+                        {link.name}
+                      </a>
+                    ) : (
+                      <Link to={link.href} className="text-white/60 hover:text-white transition-colors text-sm">
+                        {link.name}
+                      </Link>
+                    )}
                   </li>
                 ))}
               </ul>

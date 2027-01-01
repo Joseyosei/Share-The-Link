@@ -57,7 +57,11 @@
       "destination": "/marketing-:page.html"
     },
     {
-      "source": "/((?!sitemap\\.xml|robots\\.txt|googlee25dd3d615b4d131\\.html|share-the-link-logo\\.jpg|videos/.*\\.mp4|favicon\\.ico|assets/|embeds/|images/|blueprints/|placeholder\\.svg|spa\\.html|marketing-[a-z]+\\.html).+)",
+      "source": "/tools/qr-code-generator",
+      "destination": "/qr-generator.html"
+    },
+    {
+      "source": "/((?!sitemap\\.xml|robots\\.txt|googlee25dd3d615b4d131\\.html|share-the-link-logo\\.jpg|videos/.*\\.mp4|favicon\\.ico|assets/|embeds/|images/|blueprints/|placeholder\\.svg|spa\\.html|qr-generator\\.html|marketing-[a-z]+\\.html).+)",
       "destination": "/spa.html"
     }
   ],

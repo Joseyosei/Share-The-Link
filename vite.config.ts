@@ -16,6 +16,11 @@ export default defineConfig(({ mode }) => ({
     react(),
     marketingHtml(),
   ].filter(Boolean),
+  build: {
+    rollupOptions: {
+      input: { app: path.resolve(__dirname, "index.html"), qr: path.resolve(__dirname, "qr-generator.html") },
+    },
+  },
   envPrefix: ["VITE_", "NEXT_PUBLIC_"],
   resolve: {
     alias: {
