@@ -105,31 +105,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
   }
 
-  // --- ACTION: create tip PaymentIntent ---
+  // Stream tips are paused until server-verified receipts and creator payouts exist.
   if (action === "create-tip") {
-    try {
-      const { amount, streamId, tipperName, tipMessage } = req.body;
-      if (!amount || amount < 1 || amount > 10000) return res.status(400).json({ error: "Invalid tip amount" });
-      if (!streamId) return res.status(400).json({ error: "streamId required" });
-
-      // Tips keep their existing Stripe credentials; subscription rollout never switches tips live.
-      const tipsStripe=new Stripe(process.env.STRIPE_SECRET_KEY!,{apiVersion:"2025-04-30.basil" as any});
-      const paymentIntent = await tipsStripe.paymentIntents.create({
-        amount: Math.round(amount * 100), // Convert to pence/cents
-        currency: "gbp",
-        metadata: {
-          type: "stream_tip",
-          stream_id: streamId,
-          tipper_id: auth.userId,
-          tipper_name: tipperName || "Anonymous",
-          tip_message: tipMessage || "",
-        },
-      });
-
-      return res.status(200).json({ clientSecret: paymentIntent.client_secret });
-    } catch (error: any) {
-      return res.status(500).json({ error: error.message || "Failed to create payment" });
-    }
+    return res.status(503).json({ error: "Stream tips are temporarily unavailable." });
   }
 
   // Access is separate from Stripe: do not fabricate a subscription or billing dates.

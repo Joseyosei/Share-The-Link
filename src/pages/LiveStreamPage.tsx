@@ -242,7 +242,7 @@ const LiveStreamPage = () => {
             </div>
             <h2 className="text-xl font-bold">Stream has ended</h2>
             <p className="text-muted-foreground">
-              Thanks for watching! The replay will be on the Media page in a few minutes.
+              Thanks for watching! If the creator publishes a replay, you can find it on the Media page.
             </p>
             <div className="flex gap-2 justify-center">
               <Button asChild>

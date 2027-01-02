@@ -133,7 +133,7 @@ const Streaming = () => {
                 Live Streaming
               </h1>
               <p className="text-muted-foreground">
-                Stream directly to your audience and earn tips
+                Stream directly to your audience in the current small-audience preview
               </p>
             </div>
             <Button
@@ -237,9 +237,9 @@ const Streaming = () => {
                 </div>
                 <div>
                   <p className="text-2xl font-bold">
-                    ${streams.reduce((acc, s) => acc + (s.total_tips || 0), 0).toFixed(0)}
+                    Unavailable
                   </p>
-                  <p className="text-sm text-muted-foreground">Total Tips</p>
+                  <p className="text-sm text-muted-foreground">Stream tips paused</p>
                 </div>
               </CardContent>
             </Card>
@@ -489,8 +489,8 @@ const StreamCard = ({ stream, recording, onWatch, onDelete, deleting }: StreamCa
               <p className="text-muted-foreground">viewers</p>
             </div>
             <div className="text-center">
-              <p className="font-bold text-accent">${(stream.total_tips || 0).toFixed(0)}</p>
-              <p className="text-muted-foreground">tips</p>
+              <p className="font-bold text-accent">Paused</p>
+              <p className="text-muted-foreground">tips unavailable</p>
             </div>
             {stream.status === "live" && (
               <Badge className="bg-destructive">LIVE</Badge>
